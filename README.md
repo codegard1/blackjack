@@ -1,9 +1,11 @@
 # Chris's Blackjack
 
 ### Introduction
-This project is an attempt to build a game of blackjack from scratch, as a way to practice implementing some of the web technologies I've been using at work.
+This project is a playground. It was originally started to help me learn web development and game logic, but it has evolved into a more complete blackjack game over time (with artificial assistance).
 
-![image](https://user-images.githubusercontent.com/5205131/112094450-a8884400-8b71-11eb-9853-0eaba33d5b23.png)
+![image](docs/screenshot1.png)
+
+![image](docs/screenshot2.png)
 
 ### How to Play
 1. Clone the repo
