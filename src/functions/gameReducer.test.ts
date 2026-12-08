@@ -1479,6 +1479,24 @@ describe('insurance and late surrender', () => {
     expect(gameReducer(state, { type: GameAction.Bet, playerKey: 'chris', betAmount: 25 }).pot).toBe(state.pot);
   });
 
+  it('does not dispatch a spurious Stay when doubling down busts a split hand (#222)', () => {
+    // Deal pair of 8s to Chris; split draws a 4 onto hand 0 (total 12) and a 5 onto hand 1 (total 13);
+    // doubling hand 0 draws a 10 (total 22 -> bust). Hand 1 should become active with no bogus Stay logged.
+    let state = dealSeats(
+      startWithRules({ doubleAfterSplit: true }),
+      [['Club_8', 'Diamond_8'], ['Spade_7', 'Heart_9']],
+      ['Club_4', 'Diamond_5', 'Heart_10'],
+    );
+    state = gameReducer(state, { type: GameAction.Split, playerKey: 'chris', handIndex: 0 });
+    expect(state.activeHandIndex).toBe(0);
+
+    state = gameReducer(state, { type: GameAction.DoubleDown, playerKey: 'chris', handIndex: 0 });
+    expect(getPlayerHand(state.deck, 'chris', 0)?.isBusted).toBe(true);
+    expect(state.controllingPlayer).toBe('chris');
+    expect(state.activeHandIndex).toBe(1);
+    expect(state.activityLog.filter((entry) => entry.event === 'stay')).toHaveLength(0);
+  });
+
   it('allows late surrender on a two-card unsplit hand when enabled and returns half the stake', () => {
     let state = dealSeats(startWithRules({ surrender: true }), [['Club_10', 'Diamond_6'], ['Spade_10', 'Heart_10']]);
 

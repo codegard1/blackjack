@@ -393,7 +393,7 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
       next = recordActivity(next, player.title, `doubled down for $${stake}`, 'double', { amount: -stake });
 
       next = applyAction(next, { type: GameAction.Draw, playerKey: key, handIndex: index, deckSide: 'top', numberOfCards: 1 }, rng);
-      if (next.gameStatus === GameStatus.InProgress && !getPlayer(next.playerStore, key)?.isBusted) {
+      if (next.gameStatus === GameStatus.InProgress && !getPlayerHand(next.deck, key, index)?.isBusted) {
         next = applyAction(next, { type: GameAction.Stay, playerKey: key, handIndex: index }, rng);
       }
       return next;
