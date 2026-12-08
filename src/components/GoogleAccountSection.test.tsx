@@ -150,4 +150,63 @@ describe('GoogleAccountSection in PlayersDialog', () => {
     expect(allowReturnSwitch).not.toBeChecked();
     expect(document.querySelector('[data-theme-mode]')).toHaveAttribute('data-theme-mode', 'dark');
   }, 15_000);
+
+  it('does not leak the first signed-out user profiles into a second Google account on the same browser', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '123456-test.apps.googleusercontent.com');
+    const SECOND_GOOGLE_OWNER = 'google:209999999999999999999.c2lnbmVkLWJ5LXRoZS1zZXJ2ZXItZm9yLXRlc3RzLTAx';
+    let capturedCallback: ((response: GoogleCredentialResponse) => void) | undefined;
+    window.google = {
+      accounts: {
+        id: {
+          initialize: (config: GoogleIdConfiguration) => {
+            capturedCallback = config.callback;
+          },
+          renderButton: (parent: HTMLElement) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = 'Sign in with Google';
+            btn.onclick = () => capturedCallback?.({ credential: 'user-b.google.jwt' });
+            parent.appendChild(btn);
+          },
+          disableAutoSelect: vi.fn(),
+        },
+      },
+    };
+
+    saveSyncState({
+      ownerId: GOOGLE_OWNER,
+      user: { name: 'User A', email: 'a@example.com' },
+      syncedAt: { profiles: 10, game: 10, settings: 10 },
+    });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({
+      ownerId: SECOND_GOOGLE_OWNER,
+      user: { name: 'User B', email: 'b@example.com' },
+    }, 200)));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Players' }));
+    await act(async () => { await vi.dynamicImportSettled(); });
+    const dialog = screen.getByRole('dialog', { name: 'Players' });
+
+    // User A creates a private profile
+    fireEvent.change(within(dialog).getByPlaceholderText('Name'), { target: { value: 'SecretA' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add player' }));
+    expect(within(dialog).getByRole('radio', { name: 'SecretA' })).toBeInTheDocument();
+
+    // User A signs out
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
+    expect(within(dialog).queryByRole('radio', { name: 'SecretA' })).not.toBeInTheDocument();
+
+    // User B signs in on the same browser
+    const signInButton = await within(dialog).findByRole('button', { name: 'Sign in with Google' });
+    await act(async () => {
+      fireEvent.click(signInButton);
+      await Promise.resolve();
+    });
+
+    expect(within(dialog).getByText('User B')).toBeInTheDocument();
+    expect(loadSyncState().ownerId).toBe(SECOND_GOOGLE_OWNER);
+    expect(within(dialog).queryByRole('radio', { name: 'SecretA' })).not.toBeInTheDocument();
+  });
 });

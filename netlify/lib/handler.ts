@@ -32,7 +32,19 @@ type StateDocument = { _id: string; updatedAt: number; touchedAt: Date; createdA
 
 /** Answers hold one owner's data, so nothing between the function and the browser may keep them */
 export const json = (body: unknown, status = 200): Response =>
-  Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+  Response.json(body, {
+    status,
+    headers: {
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+
+const EXPECTED_TIMESTAMP = /^\d{1,16}$/;
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && (error as { code?: unknown }).code === 11000;
+}
 
 const BEARER = /^Bearer +(\S+)$/i;
 
@@ -116,11 +128,60 @@ export function createStateHandler<T>({ name, collection, field, maxBodyBytes, p
       const parsed = parse(text);
       if ('error' in parsed) return reject(400, parsed.error, req);
 
+      const expectedHeader = req.headers.get('x-expected-updated-at');
+      let expectedUpdatedAt: number | undefined;
+      if (expectedHeader !== null) {
+        if (!EXPECTED_TIMESTAMP.test(expectedHeader)) return reject(400, 'Invalid expected timestamp.', req);
+        expectedUpdatedAt = Number(expectedHeader);
+      }
+
       await ensureStaleIndex(documents);
-      const updatedAt = Date.now();
+      const updatedAt = expectedUpdatedAt !== undefined
+        ? Math.max(Date.now(), expectedUpdatedAt + 1)
+        : Date.now();
+      const setFields = { [field]: parsed.data, updatedAt, touchedAt: new Date(updatedAt) };
+
+      if (expectedUpdatedAt === undefined) {
+        await documents.updateOne(
+          { _id: ownerId },
+          { $set: setFields, $setOnInsert: { createdAt: updatedAt } },
+          { upsert: true },
+        );
+        return json({ updatedAt });
+      }
+
+      if (expectedUpdatedAt === 0) {
+        try {
+          await documents.updateOne(
+            { _id: ownerId, updatedAt: { $exists: false } },
+            { $set: setFields, $setOnInsert: { createdAt: updatedAt } },
+            { upsert: true },
+          );
+          return json({ updatedAt });
+        } catch (error) {
+          if (isDuplicateKeyError(error)) {
+            const existing = await documents.findOne({ _id: ownerId });
+            return json({ error: 'Conflict.', ...(existing ? { updatedAt: existing.updatedAt } : {}) }, 409);
+          }
+          throw error;
+        }
+      }
+
+      const result = await documents.updateOne(
+        { _id: ownerId, updatedAt: expectedUpdatedAt },
+        { $set: setFields },
+      );
+      if (result.matchedCount > 0) return json({ updatedAt });
+
+      const existing = await documents.findOne({ _id: ownerId });
+      if (existing) {
+        return json({ error: 'Conflict.', updatedAt: existing.updatedAt }, 409);
+      }
+
+      // Document expired or was deleted on the server; recreate it
       await documents.updateOne(
         { _id: ownerId },
-        { $set: { [field]: parsed.data, updatedAt, touchedAt: new Date(updatedAt) }, $setOnInsert: { createdAt: updatedAt } },
+        { $set: setFields, $setOnInsert: { createdAt: updatedAt } },
         { upsert: true },
       );
       return json({ updatedAt });

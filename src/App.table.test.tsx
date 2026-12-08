@@ -358,7 +358,8 @@ it('forgets a pinned seat and an open pot breakdown when the game is reset and s
   // a new game reaches the same hand number, status and turn; neither choice may come back with it
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   await act(async () => { await vi.dynamicImportSettled(); });
-  fireEvent.click(screen.getByRole('button', { name: 'Clear application data stored locally in the browser' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear Stores' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear local data' }));
   startAndDeal();
   expect(stageKey()).toBe('chris');
   expect(pot()).toHaveAttribute('aria-expanded', 'false');

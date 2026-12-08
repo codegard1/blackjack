@@ -174,4 +174,28 @@ describe('parseGameBody', () => {
     expect(parseGameBody('{}')).toEqual({ error: 'Body must be { game: GameSnapshot }.' });
     expect(parseGameBody(body({ deck: {}, players: {}, game: {} }))).toHaveProperty('error');
   });
+
+  it('rejects unsafe map keys (__proto__, $, ., over-long) in playerHands, players, and session seats', () => {
+    const snapshot = JSON.parse(JSON.stringify(gameSnapshot(dealt())));
+    const sampleHand = snapshot.deck.playerHands.chris;
+    const samplePlayer = snapshot.players.players.chris;
+    const sampleSeat = { title: 'Chris', hands: 1, wins: 1, losses: 0, pushes: 0, blackjacks: 0, busts: 0, net: 25, balanceHistory: [1000, 1025] };
+
+    for (const badKey of ['__proto__', 'constructor', '$set', 'a.b', 'x'.repeat(65)]) {
+      const badHandsJson = JSON.stringify({
+        game: { ...snapshot, deck: { ...snapshot.deck, playerHands: JSON.parse(`{"${badKey}": ${JSON.stringify(sampleHand)}}`) } },
+      });
+      expect(parseGameBody(badHandsJson)).toHaveProperty('error');
+
+      const badPlayersJson = JSON.stringify({
+        game: { ...snapshot, players: { ...snapshot.players, players: JSON.parse(`{"${badKey}": ${JSON.stringify({ ...samplePlayer, key: badKey })}}`) } },
+      });
+      expect(parseGameBody(badPlayersJson)).toHaveProperty('error');
+
+      const badSessionJson = JSON.stringify({
+        game: { ...snapshot, game: { ...snapshot.game, session: { seats: JSON.parse(`{"${badKey}": ${JSON.stringify(sampleSeat)}}`) } } },
+      });
+      expect(parseGameBody(badSessionJson)).toHaveProperty('error');
+    }
+  });
 });

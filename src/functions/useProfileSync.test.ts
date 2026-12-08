@@ -208,4 +208,33 @@ describe('useProfileSync', () => {
       syncedAt: { profiles: 55, game: 0, settings: 0 },
     });
   });
+
+  it('refetches and applies the newer remote copy when a PUT returns 409 Conflict', async () => {
+    vi.useFakeTimers();
+    saveSyncState({ ownerId: OWNER, syncedAt: { profiles: 10, game: 0, settings: 0 } });
+    const newerRemote = profileReducer(defaultProfileState(), { type: 'create', name: 'OtherTab' });
+
+    const fetch = vi.fn()
+      // 1. Initial GET matches syncedAt
+      .mockResolvedValueOnce(jsonResponse({ profiles: defaultProfileState(), updatedAt: 10 }))
+      // 2. Debounced PUT gets 409 Conflict
+      .mockResolvedValueOnce(jsonResponse({ error: 'Conflict.', updatedAt: 25 }, 409))
+      // 3. Refetch GET returns newer remote copy
+      .mockResolvedValueOnce(jsonResponse({ profiles: newerRemote, updatedAt: 25 }));
+
+    const { result } = renderSync(defaultProfileState(), fetch);
+    await flush();
+
+    act(() => result.current.dispatch({ type: 'create', name: 'StaleLocal' }));
+    await act(async () => {
+      vi.advanceTimersByTime(SYNC_DEBOUNCE_MS);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(result.current.profiles.profiles.some((p) => p.name === 'OtherTab')).toBe(true);
+    expect(loadSyncState().syncedAt.profiles).toBe(25);
+    expect(fetch.mock.calls[1][1].headers['X-Expected-Updated-At']).toBe('10');
+  });
 });

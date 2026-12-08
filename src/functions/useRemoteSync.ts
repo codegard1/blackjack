@@ -53,26 +53,65 @@ export function useRemoteSync<T>({
   const synced = React.useRef<string | undefined>(undefined);
   const ready = React.useRef(false);
   const timer = React.useRef<number | undefined>(undefined);
+  const pushing = React.useRef(false);
+  const queuedPush = React.useRef<{ keepalive: boolean } | undefined>(undefined);
+  const revisionRef = React.useRef(0);
   const [authRevision, setAuthRevision] = React.useState(0);
 
-  React.useEffect(() => subscribeSyncState(() => setAuthRevision((n) => n + 1)), []);
+  React.useEffect(() => subscribeSyncState(() => {
+    revisionRef.current += 1;
+    setAuthRevision((n) => n + 1);
+  }), []);
 
   const push = React.useCallback(async (keepalive = false) => {
-    const remoteForm = callbacks.current.toRemote(latest.current);
-    const serialized = JSON.stringify(remoteForm);
-    if (serialized === synced.current) return;
-    const ownerId = await ensureOwnerId();
-    if (ownerId === undefined) {
-      debugLog(`${kind} sync: no owner id yet; will retry on the next change`);
+    if (pushing.current) {
+      queuedPush.current = { keepalive: (queuedPush.current?.keepalive ?? false) || keepalive };
       return;
     }
-    const updatedAt = await pushRemote(kind, ownerId, remoteForm, keepalive);
-    if (updatedAt === undefined) {
-      debugLog(`${kind} sync: push failed; will retry on the next change`);
-      return;
+    pushing.current = true;
+    let nextKeepalive = keepalive;
+    try {
+      while (true) {
+        queuedPush.current = undefined;
+        const startRevision = revisionRef.current;
+        const remoteForm = callbacks.current.toRemote(latest.current);
+        const serialized = JSON.stringify(remoteForm);
+        if (serialized !== synced.current) {
+          const ownerId = await ensureOwnerId();
+          if (ownerId === undefined) {
+            debugLog(`${kind} sync: no owner id yet; will retry on the next change`);
+            break;
+          }
+          if (revisionRef.current !== startRevision) break;
+          const expectedUpdatedAt = loadSyncState().syncedAt[kind];
+          const result = await pushRemote(kind, ownerId, remoteForm, nextKeepalive, expectedUpdatedAt);
+          if (revisionRef.current !== startRevision) break;
+          if (result === 'conflict') {
+            debugLog(`${kind} sync: conflict; refetching latest remote copy`);
+            const remote = await fetchRemote(kind, ownerId);
+            if (revisionRef.current !== startRevision) break;
+            const previewed = remote ? callbacks.current.preview(remote.data) : undefined;
+            if (remote && previewed !== undefined) {
+              synced.current = JSON.stringify(callbacks.current.toRemote(previewed));
+              markSynced(kind, remote.updatedAt);
+              callbacks.current.replace(remote.data);
+            }
+            break;
+          }
+          if (result === undefined) {
+            debugLog(`${kind} sync: push failed; will retry on the next change`);
+            break;
+          }
+          synced.current = serialized;
+          markSynced(kind, result);
+        }
+        const pending = queuedPush.current as { keepalive: boolean } | undefined;
+        if (!pending) break;
+        nextKeepalive = pending.keepalive;
+      }
+    } finally {
+      pushing.current = false;
     }
-    synced.current = serialized;
-    markSynced(kind, updatedAt);
   }, [kind]);
 
   // First contact with the server (or after signing in / out) decides which copy wins
@@ -102,8 +141,8 @@ export function useRemoteSync<T>({
           markSynced(kind, remote.updatedAt);
           callbacks.current.replace(merged);
           if (serializedMerged !== JSON.stringify(remoteForm)) {
-            const pushedAt = await pushRemote(kind, ownerId, mergedForm);
-            if (!cancelled && pushedAt !== undefined) markSynced(kind, pushedAt);
+            const pushedAt = await pushRemote(kind, ownerId, mergedForm, false, remote.updatedAt);
+            if (!cancelled && typeof pushedAt === 'number') markSynced(kind, pushedAt);
           }
           ready.current = true;
           return;

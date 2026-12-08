@@ -15,8 +15,35 @@ export type ProfileDocument = {
 export const MAX_BODY_BYTES = 16 * 1024;
 /** Matches MAX_PROFILES in src/functions/profiles.ts, where creation stops */
 const MAX_PROFILES = 50;
-const MAX_OPPONENTS = 10;
-const MAX_STAT_KEYS = 20;
+/**
+ * The computer characters, by profile id. Kept here rather than read from
+ * src/characters.ts, which imports SVG portraits; a test holds the two in step.
+ */
+export const BOT_IDS = ['ogion', 'shevek', 'haber', 'genly-ai'] as const;
+const BOT_ID_SET = new Set<string>(BOT_IDS);
+const MAX_OPPONENTS = BOT_IDS.length;
+
+/** Safe object map key: no MongoDB operators ($), dots, or prototype-polluting names */
+const SAFE_MAP_KEY = /^[A-Za-z0-9_-]{1,64}$/;
+const FORBIDDEN_MAP_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export function isSafeMapKey(key: string): boolean {
+  return SAFE_MAP_KEY.test(key) && !FORBIDDEN_MAP_KEYS.has(key);
+}
+
+/** Known PlayerStats keys accepted and persisted to MongoDB */
+export const KNOWN_STAT_KEYS = [
+  'numberOfGamesLost',
+  'numberOfGamesPlayed',
+  'numberOfGamesWon',
+  'numberOfTimesBlackjack',
+  'numberOfTimesBusted',
+  'numberOfTimesSurrendered',
+  'totalWinnings',
+  'netResult',
+  'winLossRatio',
+] as const;
+const KNOWN_STAT_KEY_SET = new Set<string>(KNOWN_STAT_KEYS);
 
 /**
  * Owner ids are a kind, a colon, an identifier, a dot and a signature (see owner.ts).
@@ -68,8 +95,17 @@ function isStat(key: string, value: unknown): boolean {
 export function isStats(value: unknown): value is PlayerStats {
   if (!isObject(value)) return false;
   const entries = Object.entries(value);
-  return entries.length <= MAX_STAT_KEYS
-    && entries.every(([key, stat]) => /^[A-Za-z]{1,40}$/.test(key) && isStat(key, stat));
+  return entries.every(([key, stat]) => KNOWN_STAT_KEY_SET.has(key) && isStat(key, stat));
+}
+
+/** Copy only known PlayerStats keys so unknown keys never reach the database */
+export function pickStats(stats: PlayerStats): PlayerStats {
+  const entries: [string, number][] = [];
+  for (const key of KNOWN_STAT_KEYS) {
+    const val = stats[key];
+    if (typeof val === 'number') entries.push([key, val]);
+  }
+  return Object.fromEntries(entries) as PlayerStats;
 }
 
 function isProfile(value: unknown): value is PlayerProfile {
@@ -90,8 +126,10 @@ export function isProfileState(value: unknown): value is ProfileState {
     && Array.isArray(value.profiles)
     && value.profiles.length <= MAX_PROFILES
     && value.profiles.every(isProfile)
-    && typeof value.selectedId === 'string'
-    && isStringArray(value.opponentIds, MAX_OPPONENTS);
+    && isText(value.selectedId, 64)
+    && isStringArray(value.opponentIds, MAX_OPPONENTS)
+    && value.opponentIds.every((id) => BOT_ID_SET.has(id))
+    && new Set(value.opponentIds).size === value.opponentIds.length;
 }
 
 /** Keep only the fields the document stores, so unknown keys never reach the database */
@@ -101,7 +139,7 @@ function pickProfileState(state: ProfileState): ProfileState {
       id,
       name,
       createdAt,
-      stats: { ...stats },
+      stats: pickStats(stats),
       ...(bank !== undefined ? { bank } : {}),
       ...(balanceHistory !== undefined ? { balanceHistory: [...balanceHistory] } : {}),
       ...(work !== undefined ? { work: { status: work.status, taskId: work.taskId, daysWorked: work.daysWorked } } : {}),

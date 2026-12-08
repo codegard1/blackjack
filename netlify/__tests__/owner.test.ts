@@ -23,6 +23,8 @@ describe('owner function', () => {
     vi.stubEnv('OWNER_ID_SECRET', SECRET);
     const response = await handler();
     expect(response.status).toBe(201);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     const { ownerId } = await response.json();
     expect(ownerId).toMatch(/^browser:/);
     expect(verifyOwnerId(ownerId)).toBe(true);
@@ -84,5 +86,22 @@ describe('owner function', () => {
     const response = await handler();
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: 'Server is not configured.' });
+  });
+
+  it('rejects oversized bodies via Content-Length and UTF-8 byte length', async () => {
+    vi.stubEnv('OWNER_ID_SECRET', SECRET);
+    const headerTooBig = await handler(new Request('http://localhost/api/owner', {
+      method: 'POST',
+      headers: { 'Content-Length': String(100 * 1024) },
+      body: '{}',
+    }));
+    expect(headerTooBig.status).toBe(413);
+
+    // 5000 2-byte characters is < 8192 UTF-16 code units but > 8192 bytes
+    const multiByteTooBig = await handler(new Request('http://localhost/api/owner', {
+      method: 'POST',
+      body: JSON.stringify({ credential: 'é'.repeat(4500) }),
+    }));
+    expect(multiByteTooBig.status).toBe(413);
   });
 });

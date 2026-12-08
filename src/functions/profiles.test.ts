@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GameAction } from '../enums';
 import { createGameState } from '../context';
 import { gameReducer } from './gameReducer';
-import { botAccountsFor, DEALER_PROFILE_ID, defaultProfileState, emptyStats, mergeProfileStates, mergeStats, MAX_PROFILES, normalizeProfileState, profileReducer, seatsFor, summarizeStats, validateProfileName } from './profiles';
+import { applyStatsDelta, botAccountsFor, DEALER_PROFILE_ID, defaultProfileState, diffStats, emptyStats, mergeProfileStates, mergeStats, MAX_PROFILES, normalizeProfileState, profileReducer, seatsFor, summarizeStats, validateProfileName } from './profiles';
 import { MAX_BALANCE_HISTORY, PlayerStats, ProfileState } from '../types';
 
 describe('validateProfileName', () => {
@@ -536,5 +536,44 @@ describe('mergeStats and mergeProfileStates', () => {
     expect(ogion?.stats.numberOfGamesPlayed).toBe(7);
     expect(ogion?.stats.numberOfGamesWon).toBe(4);
     expect(ogion?.stats.netResult).toBe(-750);
+  });
+});
+
+describe('delta-based syncStats (#228)', () => {
+  it('adds per-hand seat deltas onto newer cloud profile totals instead of overwriting them', () => {
+    const seatBefore = emptyStats();
+    const cloudProfiles = profileReducer(defaultProfileState(), {
+      type: 'replace',
+      state: {
+        ...defaultProfileState(),
+        profiles: defaultProfileState().profiles.map((p) => (
+          p.id === 'chris'
+            ? { ...p, stats: { ...emptyStats(), numberOfGamesPlayed: 500, numberOfGamesWon: 250, numberOfGamesLost: 200, netResult: 1200, winLossRatio: 1.25 } }
+            : p
+        )),
+      },
+    });
+    const seatAfter = { ...emptyStats(), numberOfGamesPlayed: 1, numberOfGamesWon: 1, totalWinnings: 50, netResult: 25, winLossRatio: 1 };
+    const delta = diffStats(seatBefore, seatAfter);
+    expect(delta).toEqual({ numberOfGamesPlayed: 1, numberOfGamesWon: 1, totalWinnings: 50, netResult: 25 });
+
+    const synced = profileReducer(cloudProfiles, {
+      type: 'syncStats',
+      deltas: { chris: delta! },
+    });
+    const chris = synced.profiles.find((p) => p.id === 'chris')!;
+    expect(chris.stats.numberOfGamesPlayed).toBe(501);
+    expect(chris.stats.numberOfGamesWon).toBe(251);
+    expect(chris.stats.numberOfGamesLost).toBe(200);
+    expect(chris.stats.netResult).toBe(1225);
+    expect(chris.stats.winLossRatio).toBeCloseTo(251 / 200);
+  });
+
+  it('ignores reset/lower seat snapshots so negative deltas are never applied', () => {
+    const before = { ...emptyStats(), numberOfGamesPlayed: 10, numberOfGamesWon: 5 };
+    const afterReset = emptyStats();
+    expect(diffStats(before, afterReset)).toBeUndefined();
+    expect(diffStats(before, before)).toBeUndefined();
+    expect(applyStatsDelta(before, { numberOfGamesPlayed: 1, numberOfGamesLost: 1 }).numberOfGamesPlayed).toBe(11);
   });
 });

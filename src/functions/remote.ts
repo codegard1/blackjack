@@ -1,4 +1,5 @@
 import { StoreName } from '../enums';
+import { clearStores } from './clearStores';
 
 /** The kinds of state kept on the server, each in its own function and collection */
 export type SyncKind = 'profiles' | 'game' | 'settings';
@@ -202,9 +203,11 @@ export async function signInWithGoogle(
 
 /**
  * Sign out of the current Google account so this browser starts fresh under a new
- * anonymous browser owner id.
+ * anonymous browser owner id. Clears local stores so the signed-out user's data
+ * cannot leak into a new anonymous owner or the next signed-in account.
  */
 export function signOutGoogle(): void {
+  clearStores();
   saveSyncState({ syncedAt: noSync() });
   notifySyncListeners();
 }
@@ -219,6 +222,9 @@ export function forgetOwnerId(rejected: string): void {
 }
 
 const REJECTED_OWNER = 403;
+const CONFLICT = 409;
+
+export type PushResult = number | 'conflict' | undefined;
 
 /**
  * The owner id is this browser's credential for its data, so it is sent in the
@@ -252,15 +258,26 @@ export async function fetchRemote(kind: SyncKind, ownerId: string): Promise<Remo
  * page, for a final push when it is being closed; browsers cap such requests at
  * 64 KB, so a large game may not make it and is sent on the next visit instead.
  */
-export async function pushRemote(kind: SyncKind, ownerId: string, data: unknown, keepalive = false): Promise<number | undefined> {
+export async function pushRemote(
+  kind: SyncKind,
+  ownerId: string,
+  data: unknown,
+  keepalive = false,
+  expectedUpdatedAt?: number,
+): Promise<PushResult> {
   try {
     const response = await fetch(SYNC_API[kind], {
       method: 'PUT',
-      headers: { ...ownerHeaders(ownerId), 'Content-Type': 'application/json' },
+      headers: {
+        ...ownerHeaders(ownerId),
+        'Content-Type': 'application/json',
+        ...(expectedUpdatedAt !== undefined ? { 'X-Expected-Updated-At': String(expectedUpdatedAt) } : {}),
+      },
       body: JSON.stringify({ [kind]: data }),
       keepalive,
     });
     if (response.status === REJECTED_OWNER) forgetOwnerId(ownerId);
+    if (response.status === CONFLICT) return 'conflict';
     if (!response.ok) return undefined;
     const body: unknown = await response.json();
     const updatedAt = isObject(body) ? body.updatedAt : undefined;

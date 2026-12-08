@@ -266,7 +266,8 @@ it('clears in-memory game state and returns to player selection', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Start game' }));
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   await act(async () => { await vi.dynamicImportSettled(); });
-  fireEvent.click(screen.getByRole('button', { name: 'Clear application data stored locally in the browser' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear Stores' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear local data' }));
 
   expect(screen.getByRole('button', { name: 'Start game' })).toBeInTheDocument();
   expect(screen.getByText('Chris ($1000)')).toBeInTheDocument();

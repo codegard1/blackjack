@@ -69,6 +69,7 @@ describe('profiles function', () => {
     const response = await call('GET');
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     expect(findOne).toHaveBeenCalledWith({ _id: OWNER });
 
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -144,5 +145,44 @@ describe('profiles function', () => {
     const response = await call('GET');
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: 'Database unavailable.' });
+  });
+
+  it('enforces optimistic concurrency via X-Expected-Updated-At and returns 409 on conflict', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1700000000500);
+    const putWithExpected = (expected: string) => handler(
+      new Request('http://localhost/api/profiles', {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${OWNER}`, 'X-Expected-Updated-At': expected },
+        body: JSON.stringify({ profiles }),
+      }),
+    );
+
+    // Invalid header value -> 400
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect((await putWithExpected('not-a-number')).status).toBe(400);
+
+    // Matching expected timestamp -> 200
+    updateOne.mockResolvedValueOnce({ acknowledged: true, matchedCount: 1 });
+    const ok = await putWithExpected('1700000000100');
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ updatedAt: 1700000000500 });
+    expect(updateOne).toHaveBeenCalledWith(
+      { _id: OWNER, updatedAt: 1700000000100 },
+      { $set: { profiles, updatedAt: 1700000000500, touchedAt: new Date(1700000000500) } },
+    );
+
+    // Stale expected timestamp -> 409 with current server updatedAt
+    updateOne.mockResolvedValueOnce({ acknowledged: true, matchedCount: 0 });
+    findOne.mockResolvedValueOnce({ _id: OWNER, profiles, updatedAt: 1700000000999 });
+    const conflict = await putWithExpected('1700000000100');
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toEqual({ error: 'Conflict.', updatedAt: 1700000000999 });
+
+    // Expected 0 when document already exists (duplicate key error 11000) -> 409
+    updateOne.mockRejectedValueOnce(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }));
+    findOne.mockResolvedValueOnce({ _id: OWNER, profiles, updatedAt: 1700000000999 });
+    const createConflict = await putWithExpected('0');
+    expect(createConflict.status).toBe(409);
+    expect(await createConflict.json()).toEqual({ error: 'Conflict.', updatedAt: 1700000000999 });
   });
 });

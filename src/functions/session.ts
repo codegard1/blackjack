@@ -72,11 +72,26 @@ export function recordSessionSeat(
   };
 }
 
+const SAFE_SEAT_KEY = /^[A-Za-z0-9_-]{1,64}$/;
+const FORBIDDEN_SEAT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const isSafeSeatKey = (key: string): boolean => SAFE_SEAT_KEY.test(key) && !FORBIDDEN_SEAT_KEYS.has(key);
+
 export function cloneSessionSummary(session: SessionSummaryState): SessionSummaryState {
-  const seats: Record<PlayerKey, SessionSeatStats> = {};
-  for (const [key, seat] of Object.entries(session.seats)) {
-    seats[key] = { ...seat, balanceHistory: [...seat.balanceHistory] };
-  }
+  const seats = Object.fromEntries(
+    Object.entries(session.seats)
+      .filter(([key]) => isSafeSeatKey(key))
+      .map(([key, seat]) => [key, {
+        title: seat.title,
+        hands: seat.hands,
+        wins: seat.wins,
+        losses: seat.losses,
+        pushes: seat.pushes,
+        blackjacks: seat.blackjacks,
+        busts: seat.busts,
+        net: seat.net,
+        balanceHistory: [...seat.balanceHistory],
+      }]),
+  ) as Record<PlayerKey, SessionSeatStats>;
   return { seats };
 }
 
@@ -88,8 +103,9 @@ export function isSessionSummary(value: unknown): value is SessionSummaryState {
   if (typeof seats !== 'object' || seats === null || Array.isArray(seats)) return false;
   const entries = Object.entries(seats);
   if (entries.length > 10) return false;
-  return entries.every(([, seat]) => (
-    typeof seat === 'object' && seat !== null && !Array.isArray(seat)
+  return entries.every(([key, seat]) => (
+    isSafeSeatKey(key)
+    && typeof seat === 'object' && seat !== null && !Array.isArray(seat)
     && typeof seat.title === 'string' && seat.title.length > 0 && seat.title.length <= 40
     && isCount(seat.hands)
     && isCount(seat.wins)
