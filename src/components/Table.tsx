@@ -22,7 +22,7 @@ import { GameAction, GameStatus } from "../enums";
 import { seatTag, isHoleCardHidden, isRoundOver } from "../functions/seatStatus";
 import { decideSeatMove, isDealer, isHuman, seatOrder, seatQueues } from "../functions/round";
 import { potBreakdown } from "../functions/pot";
-import { getPlayerHand } from "../functions/deck";
+import { getPlayerHand, getPlayerHands } from "../functions/deck";
 import { allPlayers } from "../functions/playerStore";
 import { botAccountsFor, seatsFor } from "../functions/profiles";
 import { IPlayer } from "../interfaces";
@@ -246,6 +246,7 @@ export const Table: React.FC = () => {
                 gameStatus={gameStatus}
                 handValue={controllerHand?.handValue ?? EMPTY_HAND_VALUE}
                 cardCount={controllerHand?.cards.length ?? 0}
+                handCount={getPlayerHands(gameState.deck, controller.key).length}
                 handIndex={gameState.activeHandIndex}
                 isPaused={potMotion.isBusy || holeCardFlip.isBusy || isBacklogged}
                 playerKey={controller.key}

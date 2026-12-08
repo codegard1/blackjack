@@ -9,6 +9,8 @@ export interface IAgentProps {
   handValue: PlayerHandValue;
   /** cards in the hand; a new card can leave the highest total unchanged */
   cardCount?: number;
+  /** total hands for this seat; changes on split/resplit even if hand 0 keeps the same total and card count */
+  handCount?: number;
   playerKey: PlayerKey;
   handIndex?: number;
   /** chooses the move when the delay is up; defaults to the dealer's rule (hit below 17) */
