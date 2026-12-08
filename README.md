@@ -16,7 +16,7 @@ This project is a playground. It was originally started to help me learn web dev
 6. Run `npm start`
 7. Navigate to `http://localhost:3000`
 
-Run `npm test` for the test suite (`npm run test:coverage` also measures coverage, writes a report to `coverage/`, and fails below the thresholds in `vite.config.ts`), `npm run typecheck` for TypeScript checks, `npm run lint` for ESLint, and `npm run build` to create the static site in `dist/`. GitHub Actions runs all four on every pull request and push to `master`, along with `npm audit` for the packages that ship. Dependabot proposes dependency updates weekly.
+Run `npm test` for the test suite (`npm run test:coverage` also measures coverage, writes a report to `coverage/`, and fails below the thresholds in `vite.config.ts`), `npm run typecheck` for TypeScript checks, `npm run lint` for ESLint, and `npm run build` to create the static site in `dist/`. GitHub Actions runs all four on every pull request and push to `main`, along with `npm audit` for the packages that ship. Dependabot proposes dependency updates weekly.
 
 #### Technologies Used
 * [React](https://react.dev/) 19
