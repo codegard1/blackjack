@@ -39,7 +39,7 @@ const deepFreeze = <T,>(value: T, seen = new Set<unknown>()): T => {
 };
 
 /** a stats frame: zero for everything but the figures given */
-const frame = (figures: Partial<PlayerStats>): PlayerStats => ({ ...playerDefaults.stats, ...figures } as PlayerStats);
+const frame = (figures: Partial<PlayerStats>): PlayerStats => ({ ...playerDefaults.stats, ...figures });
 
 const seated = (): IPlayerStoreState => {
   let store = createPlayerStore();

@@ -1,7 +1,24 @@
 import type { Config } from '@netlify/functions';
 import { createStateHandler } from '../lib/handler';
-import { PROFILES_COLLECTION } from '../lib/mongo';
-import { MAX_BODY_BYTES, parseProfilesBody } from '../lib/validate';
+import { getDb, NPC_LEDGER_COLLECTION, PROFILES_COLLECTION } from '../lib/mongo';
+import { GOOGLE_OWNER_KIND, verifyOwnerId } from '../lib/owner';
+import { isOwnerId, MAX_BODY_BYTES, parseProfilesBody } from '../lib/validate';
+
+/**
+ * When a Google account merges anonymous local progress, drop the old browser
+ * owner's profiles and NPC ledger line so those hands are not counted twice in
+ * community stats.
+ */
+async function retireMergedAnonymousOwner(req: Request, ownerId: string): Promise<void> {
+  if (!ownerId.startsWith(`${GOOGLE_OWNER_KIND}:`)) return;
+  const mergedFrom = req.headers.get('x-merged-from-owner');
+  if (!mergedFrom || !mergedFrom.startsWith('browser:') || !isOwnerId(mergedFrom) || !verifyOwnerId(mergedFrom)) return;
+  const db = getDb();
+  await Promise.all([
+    db.collection<{ _id: string }>(PROFILES_COLLECTION).deleteOne({ _id: mergedFrom }),
+    db.collection<{ _id: string }>(NPC_LEDGER_COLLECTION).deleteOne({ _id: mergedFrom }),
+  ]);
+}
 
 /**
  * Read or replace the profiles for one owner.
@@ -17,6 +34,7 @@ export default createStateHandler({
   field: 'profiles',
   maxBodyBytes: MAX_BODY_BYTES,
   parse: parseProfilesBody,
+  onAfterWrite: retireMergedAnonymousOwner,
 });
 
 export const config: Config = {

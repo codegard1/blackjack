@@ -240,7 +240,7 @@ describe('player controls', () => {
     const state = gameReducer(createGameState(), {
       type: GameAction.NewGame,
       playerKeys: ['chris', 'dealer'],
-      tableRules: { insurance: true },
+      tableRules: { numberOfDecks: '1', dealerSoft17: 'stand', blackjackPayout: '3:2', insurance: true },
     });
     state.playerStore = setCurrentPlayer(antePlayer(state.playerStore, 'chris', state.minimumBet).store, 'chris');
     state.deck = updateHand(state.deck, 'chris', 0, (h) => ({ ...h, cards: ['Club_10', 'Heart_6'], stake: 25 }));

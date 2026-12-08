@@ -16,6 +16,8 @@ export type StateHandlerOptions<T> = {
   /** the largest request body a PUT accepts */
   maxBodyBytes: number;
   parse: BodyParser<T>;
+  /** optional hook called after a successful PUT */
+  onAfterWrite?: (req: Request, ownerId: string) => Promise<void>;
 };
 
 /** Documents not written for this long are removed by the database */
@@ -99,7 +101,7 @@ export function resetIndexes(): void {
  * upserted whole; the server stamps updatedAt so clients can tell which copy is
  * newer. Rejected requests are noted in the function log without echoing the body.
  */
-export function createStateHandler<T>({ name, collection, field, maxBodyBytes, parse }: StateHandlerOptions<T>) {
+export function createStateHandler<T>({ name, collection, field, maxBodyBytes, parse, onAfterWrite }: StateHandlerOptions<T>) {
   const reject = (status: number, error: string, req: Request): Response => {
     console.warn(`${name}: ${req.method} rejected with ${status}: ${error}`);
     return json({ error }, status);
@@ -147,6 +149,7 @@ export function createStateHandler<T>({ name, collection, field, maxBodyBytes, p
           { $set: setFields, $setOnInsert: { createdAt: updatedAt } },
           { upsert: true },
         );
+        await onAfterWrite?.(req, ownerId);
         return json({ updatedAt });
       }
 
@@ -157,6 +160,7 @@ export function createStateHandler<T>({ name, collection, field, maxBodyBytes, p
             { $set: setFields, $setOnInsert: { createdAt: updatedAt } },
             { upsert: true },
           );
+          await onAfterWrite?.(req, ownerId);
           return json({ updatedAt });
         } catch (error) {
           if (isDuplicateKeyError(error)) {
@@ -171,7 +175,10 @@ export function createStateHandler<T>({ name, collection, field, maxBodyBytes, p
         { _id: ownerId, updatedAt: expectedUpdatedAt },
         { $set: setFields },
       );
-      if (result.matchedCount > 0) return json({ updatedAt });
+      if (result.matchedCount > 0) {
+        await onAfterWrite?.(req, ownerId);
+        return json({ updatedAt });
+      }
 
       const existing = await documents.findOne({ _id: ownerId });
       if (existing) {
@@ -184,6 +191,7 @@ export function createStateHandler<T>({ name, collection, field, maxBodyBytes, p
         { $set: setFields, $setOnInsert: { createdAt: updatedAt } },
         { upsert: true },
       );
+      await onAfterWrite?.(req, ownerId);
       return json({ updatedAt });
     } catch (error) {
       if (error instanceof ConfigError) {

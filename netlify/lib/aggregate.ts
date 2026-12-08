@@ -68,19 +68,20 @@ function addInto(target: Tally, amount: Tally): void {
  * negative, no more wins, losses, blackjacks or busts than hands, and money within
  * what that many hands can move.
  */
-export function isPlausible(tally: Tally): boolean {
+export function isPlausible(tally: Tally, options: { skipNetBound?: boolean } = {}): boolean {
   const hands = tally.numberOfGamesPlayed;
+  const withinNetBound = options.skipNetBound
+    || (tally.totalWinnings <= hands * MAX_NET_PER_HAND && Math.abs(tally.netResult) <= hands * MAX_NET_PER_HAND);
   return TALLY_KEYS.every((key) => Number.isSafeInteger(tally[key]))
     && COUNT_KEYS.every((key) => tally[key] >= 0)
     && tally.numberOfGamesWon + tally.numberOfGamesLost <= hands
     && tally.numberOfTimesBlackjack <= hands
     && tally.numberOfTimesBusted <= hands
-    && tally.totalWinnings <= hands * MAX_NET_PER_HAND
-    && Math.abs(tally.netResult) <= hands * MAX_NET_PER_HAND;
+    && withinNetBound;
 }
 
 /** Read stored stats as a tally, or undefined when they could not come from real play */
-export function toTally(value: unknown): Tally | undefined {
+export function toTally(value: unknown, options: { skipNetBound?: boolean } = {}): Tally | undefined {
   if (!isRecord(value)) return undefined;
   const tally = emptyTally();
   for (const key of TALLY_KEYS) {
@@ -88,7 +89,7 @@ export function toTally(value: unknown): Tally | undefined {
     if (typeof stat !== 'number') return undefined;
     tally[key] = stat;
   }
-  return isPlausible(tally) ? tally : undefined;
+  return isPlausible(tally, options) ? tally : undefined;
 }
 
 /**
@@ -97,12 +98,16 @@ export function toTally(value: unknown): Tally | undefined {
  * data), so everything they have now is new. Returns undefined when the growth could
  * not come from real play, and the ledger entry is then left as it was.
  */
-export function advance(entry: LedgerEntry | undefined, current: Tally): { next: LedgerEntry; added: Tally } | undefined {
+export function advance(
+  entry: LedgerEntry | undefined,
+  current: Tally,
+  options: { skipNetBound?: boolean } = {},
+): { next: LedgerEntry; added: Tally } | undefined {
   const last = entry?.last ?? emptyTally();
   const startedOver = current.numberOfGamesPlayed < last.numberOfGamesPlayed;
   const added = emptyTally();
   for (const key of TALLY_KEYS) added[key] = startedOver ? current[key] : current[key] - last[key];
-  if (!isPlausible(added) || added.numberOfGamesPlayed > MAX_HANDS_PER_RUN) return undefined;
+  if (!isPlausible(added, options) || added.numberOfGamesPlayed > MAX_HANDS_PER_RUN) return undefined;
 
   const contribution = { ...(entry?.contribution ?? emptyTally()) };
   addInto(contribution, added);
@@ -167,8 +172,9 @@ export async function aggregateNpcStats(db: Db, options: { dryRun?: boolean; now
       let changed = false;
       let refused = false;
       for (const [id, stats] of npcStatsIn(document)) {
-        const current = toTally(stats);
-        const step = current && advance(npcs[id], current);
+        const plausibility = { skipNetBound: id === 'dealer' };
+        const current = toTally(stats, plausibility);
+        const step = current && advance(npcs[id], current, plausibility);
         if (!step) {
           refused = true;
           continue;

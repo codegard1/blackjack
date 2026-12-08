@@ -157,6 +157,7 @@ describe('signInWithGoogle and signOutGoogle', () => {
       ownerId: GOOGLE_OWNER,
       user,
       mergeAnonymous: true,
+      mergedFromOwnerId: OWNER,
       syncedAt: { profiles: 0, game: 0, settings: 0 },
     });
     expect(listener).toHaveBeenCalledTimes(1);

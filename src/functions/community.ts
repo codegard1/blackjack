@@ -2,7 +2,7 @@ import React from 'react';
 import { StoreName } from '../enums';
 import { CommunityStats, emptyTally, PlayerStats, Tally, TALLY_KEYS } from '../types';
 import { historyRounds, withHistory } from './history';
-import { ensureOwnerId, forgetOwnerId, ownerHeaders } from './remote';
+import { ensureOwnerId, forgetOwnerId, ownerHeaders, subscribeSyncState } from './remote';
 
 /** Where the summed character stats are read (see netlify/functions/npc-stats.ts) */
 export const COMMUNITY_API = '/api/npc-stats';
@@ -100,18 +100,20 @@ export async function refreshCommunity(): Promise<void> {
     if (response.status === REJECTED_OWNER) forgetOwnerId(ownerId);
     if (!response.ok) return;
     const next = toCommunity(await response.json());
-    if (next && next.generatedAt !== getCommunity().generatedAt) setCommunity(next);
+    if (next && JSON.stringify(next) !== JSON.stringify(getCommunity())) setCommunity(next);
   } catch {
     // offline or unreachable
   }
 }
 
-/** Fetch the summed stats once when the app loads; off during tests, where there is no server */
+/** Fetch the summed stats on load and whenever the active account changes; off during tests */
 export function useCommunitySync(options: { enabled?: boolean } = {}): void {
   const { enabled = import.meta.env.MODE !== 'test' } = options;
+  const [authRevision, setAuthRevision] = React.useState(0);
+  React.useEffect(() => subscribeSyncState(() => setAuthRevision((n) => n + 1)), []);
   React.useEffect(() => {
     if (enabled) void refreshCommunity();
-  }, [enabled]);
+  }, [enabled, authRevision]);
 }
 
 /**
