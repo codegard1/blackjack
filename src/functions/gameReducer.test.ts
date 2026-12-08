@@ -1470,6 +1470,15 @@ describe('insurance and late surrender', () => {
     expect(state.gameStatus).toBe(GameStatus.RoundOver);
   });
 
+  it('ignores Draw, Stay, and Bet while insurance is open (#219)', () => {
+    const state = dealSeats(startWithRules({ insurance: true }), [['Club_10', 'Diamond_6'], ['Spade_7', 'Heart_14']], ['Club_2']);
+    expect(state.isInsuranceOpen).toBe(true);
+
+    expect(gameReducer(state, { type: GameAction.Draw, playerKey: 'chris', numberOfCards: 1, deckSide: 'top' }).deck.playerHands.chris.cards).toHaveLength(2);
+    expect(gameReducer(state, { type: GameAction.Stay, playerKey: 'chris' }).isInsuranceOpen).toBe(true);
+    expect(gameReducer(state, { type: GameAction.Bet, playerKey: 'chris', betAmount: 25 }).pot).toBe(state.pot);
+  });
+
   it('allows late surrender on a two-card unsplit hand when enabled and returns half the stake', () => {
     let state = dealSeats(startWithRules({ surrender: true }), [['Club_10', 'Diamond_6'], ['Spade_10', 'Heart_10']]);
 
