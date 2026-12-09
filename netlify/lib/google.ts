@@ -9,6 +9,8 @@ const ISSUERS = new Set(['https://accounts.google.com', 'accounts.google.com']);
 const SUB_PATTERN = /^[A-Za-z0-9._-]{8,64}$/;
 const DEFAULT_CACHE_MS = 60 * 60 * 1000;
 const CLOCK_SKEW_MS = 60 * 1000;
+export const JWKS_REFETCH_COOLDOWN_MS = 60 * 1000;
+const JWKS_FETCH_TIMEOUT_MS = 5 * 1000;
 
 export type GoogleIdentity = {
   sub: string;
@@ -19,10 +21,12 @@ export type GoogleIdentity = {
 
 type CachedKeys = {
   keys: Map<string, JsonWebKey>;
+  fetchedAt: number;
   expiresAt: number;
 };
 
 let cached: CachedKeys | undefined;
+let inFlightKeys: Promise<Map<string, JsonWebKey>> | undefined;
 
 /** Read the OAuth 2.0 Client ID from the environment, or throw a ConfigError */
 export function readGoogleClientId(env: NodeJS.ProcessEnv = process.env): string {
@@ -34,6 +38,7 @@ export function readGoogleClientId(env: NodeJS.ProcessEnv = process.env): string
 /** Drop the cached Google public keys; for tests */
 export function resetGoogleKeys(): void {
   cached = undefined;
+  inFlightKeys = undefined;
 }
 
 function parseMaxAgeMs(cacheControl: string | null): number {
@@ -43,19 +48,29 @@ function parseMaxAgeMs(cacheControl: string | null): number {
 }
 
 async function fetchGoogleKeys(): Promise<Map<string, JsonWebKey>> {
-  const response = await fetch(GOOGLE_JWKS_URL, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`Google certs responded with ${response.status}`);
-  const body: unknown = await response.json();
-  const keys = new Map<string, JsonWebKey>();
-  if (isObject(body) && Array.isArray(body.keys)) {
-    for (const entry of body.keys) {
-      if (isObject(entry) && typeof entry.kid === 'string' && entry.kty === 'RSA') {
-        keys.set(entry.kid, entry);
+  if (inFlightKeys) return inFlightKeys;
+  inFlightKeys = (async () => {
+    const response = await fetch(GOOGLE_JWKS_URL, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new Error(`Google certs responded with ${response.status}`);
+    const body: unknown = await response.json();
+    const keys = new Map<string, JsonWebKey>();
+    if (isObject(body) && Array.isArray(body.keys)) {
+      for (const entry of body.keys) {
+        if (isObject(entry) && typeof entry.kid === 'string' && entry.kty === 'RSA') {
+          keys.set(entry.kid, entry);
+        }
       }
     }
-  }
-  cached = { keys, expiresAt: Date.now() + parseMaxAgeMs(response.headers.get('cache-control')) };
-  return keys;
+    const fetchedAt = Date.now();
+    cached = { keys, fetchedAt, expiresAt: fetchedAt + parseMaxAgeMs(response.headers.get('cache-control')) };
+    return keys;
+  })().finally(() => {
+    inFlightKeys = undefined;
+  });
+  return inFlightKeys;
 }
 
 async function getGoogleKey(kid: string): Promise<JsonWebKey | undefined> {
@@ -63,6 +78,7 @@ async function getGoogleKey(kid: string): Promise<JsonWebKey | undefined> {
   if (cached && cached.expiresAt > now) {
     const found = cached.keys.get(kid);
     if (found) return found;
+    if (now - cached.fetchedAt < JWKS_REFETCH_COOLDOWN_MS) return undefined;
   }
   const keys = await fetchGoogleKeys();
   return keys.get(kid);
@@ -115,7 +131,8 @@ export async function verifyGoogleCredential(
     return undefined;
   }
 
-  const email = typeof payload.email === 'string' && payload.email.length <= 120 ? payload.email : undefined;
+  const emailVerified = payload.email_verified === true;
+  const email = emailVerified && typeof payload.email === 'string' && payload.email.length <= 120 ? payload.email : undefined;
   const rawName = typeof payload.name === 'string' && payload.name.trim()
     ? payload.name.trim()
     : typeof payload.given_name === 'string' && payload.given_name.trim()

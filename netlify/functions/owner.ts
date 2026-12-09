@@ -1,13 +1,11 @@
 import type { Config } from '@netlify/functions';
 import { verifyGoogleCredential } from '../lib/google';
+import { json } from '../lib/handler';
 import { ConfigError } from '../lib/mongo';
 import { GOOGLE_OWNER_KIND, mintOwnerId, readOwnerSecret } from '../lib/owner';
 import { parseJsonBody } from '../lib/validate';
 
 const MAX_CREDENTIAL_BODY_BYTES = 8 * 1024;
-
-const json = (body: unknown, status = 200): Response =>
-  Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 /**
  * POST /api/owner -> 201 { ownerId } (empty body: anonymous browser id)
@@ -21,12 +19,15 @@ const json = (body: unknown, status = 200): Response =>
  */
 export default async (req?: Request): Promise<Response> => {
   try {
+    if (req && Number(req.headers.get('content-length') ?? 0) > MAX_CREDENTIAL_BODY_BYTES) {
+      return json({ error: 'Body too large.' }, 413);
+    }
     const text = req ? await req.text() : '';
     if (text.trim() === '') {
       return json({ ownerId: mintOwnerId() }, 201);
     }
 
-    if (text.length > MAX_CREDENTIAL_BODY_BYTES) {
+    if (Buffer.byteLength(text) > MAX_CREDENTIAL_BODY_BYTES) {
       return json({ error: 'Body too large.' }, 413);
     }
     const parsed = parseJsonBody(text);

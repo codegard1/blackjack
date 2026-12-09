@@ -155,11 +155,12 @@ export const GoogleAccountSection: React.FC<GoogleAccountSectionProps> = ({ clie
   const handleSignOut = () => {
     window.google?.accounts?.id?.disableAutoSelect?.();
     setError(undefined);
-    signOutGoogle();
     const defaults = defaultProfileState();
     profileDispatch({ type: 'reset' });
     toggleSetting({ key: 'reset' });
+    gameDispatch({ type: GameAction.ResetGame, clearActivityLog: true });
     gameDispatch({ type: GameAction.NewGame, players: seatsFor(defaults), botAccounts: botAccountsFor(defaults) });
+    signOutGoogle();
   };
 
   if (!user && !activeClientId) return null;

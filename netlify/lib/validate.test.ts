@@ -118,4 +118,26 @@ describe('parseProfilesBody', () => {
     expect(parseProfilesBody(withBotField({ taskOverride: 'not-a-task' }))).toHaveProperty('error');
     expect(parseProfilesBody(withBotField({ allowReturn: 'yes' }))).toHaveProperty('error');
   });
+
+  it('rejects unknown stat keys, over-long selectedId, and invalid or duplicate opponentIds', () => {
+    expect(parseProfilesBody(JSON.stringify({
+      profiles: { ...profiles, profiles: [{ ...profiles.profiles[0], stats: { ...stats, arbitraryKey: 1 } }] },
+    }))).toHaveProperty('error');
+    expect(parseProfilesBody(JSON.stringify({
+      profiles: { ...profiles, selectedId: '' },
+    }))).toHaveProperty('error');
+    expect(parseProfilesBody(JSON.stringify({
+      profiles: { ...profiles, selectedId: 'x'.repeat(65) },
+    }))).toHaveProperty('error');
+    expect(parseProfilesBody(JSON.stringify({
+      profiles: { ...profiles, opponentIds: ['not-a-bot'] },
+    }))).toHaveProperty('error');
+    expect(parseProfilesBody(JSON.stringify({
+      profiles: { ...profiles, opponentIds: ['ogion', 'ogion'] },
+    }))).toHaveProperty('error');
+    // Known numberOfTimesSurrendered stat key is accepted
+    expect(parseProfilesBody(JSON.stringify({
+      profiles: { ...profiles, profiles: [{ ...profiles.profiles[0], stats: { ...stats, numberOfTimesSurrendered: 2 } }] },
+    }))).toHaveProperty('data');
+  });
 });

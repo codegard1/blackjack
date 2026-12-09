@@ -19,6 +19,8 @@ import {
   Switch,
   Text,
   Tooltip,
+  makeStyles,
+  tokens,
 } from '@fluentui/react-components';
 import {
   ArrowClockwise20Regular,
@@ -31,18 +33,39 @@ import {
 import { CardBackPreview } from "./CardBackPreview";
 import { useGameDispatch, useProfileContext, useSettingContext } from "../context";
 import { GameAction } from "../enums";
-import { clearStores } from "../functions";
+import { signOutGoogle } from "../functions/remote";
 import { brandPresets, cardBackColorList, cardBackPatternList, cardStyleList, cardStylePresets, themeModeList } from "../theme";
 import { AccentKey, CardBackColor, CardBackPattern, CardStyle, QueueSide, TableRules, ThemeMode, accentKeys, appearanceSettingKeys, blackjackPayouts, deckCounts } from "../types";
 
+const useStyles = makeStyles({
+  confirmBox: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: tokens.spacingVerticalS,
+    marginTop: tokens.spacingVerticalS,
+    padding: tokens.spacingVerticalS,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground2,
+  },
+  confirmActions: {
+    display: 'flex',
+    gap: tokens.spacingHorizontalS,
+    justifyContent: 'flex-end',
+  },
+});
+
 export const OptionsPanel: React.FC = () => {
+  const styles = useStyles();
 
   // Context
   const { settings, toggleSetting } = useSettingContext();
   const gameDispatch = useGameDispatch();
   const { profileDispatch } = useProfileContext();
+  const [isConfirmClearOpen, setConfirmClearOpen] = React.useState(false);
 
   const closeOptionsPanel = () => {
+    setConfirmClearOpen(false);
     toggleSetting({ key: "isOptionsPanelVisible", value: false });
   }
 
@@ -54,11 +77,14 @@ export const OptionsPanel: React.FC = () => {
     closeOptionsPanel();
   }
 
-  const clearApplicationData = () => {
-    clearStores();
+  const confirmClearApplicationData = () => {
+    window.google?.accounts?.id?.disableAutoSelect?.();
+    setConfirmClearOpen(false);
     gameDispatch({ type: GameAction.ResetGame, clearActivityLog: true });
     profileDispatch({ type: 'reset' });
     toggleSetting({ key: 'reset' });
+    // Clear local stores and drop the active owner id so cloud data is never overwritten
+    signOutGoogle();
   }
 
   /** Put the theme, card style and card back settings back to their defaults */
@@ -93,10 +119,22 @@ export const OptionsPanel: React.FC = () => {
           <Tooltip content="Reset the game with initial parameters" relationship="label">
             <Button icon={<ArrowClockwise20Regular />} onClick={resetGame}>Reset Game</Button>
           </Tooltip>
-          <Tooltip content="Clear application data stored locally in the browser" relationship="label">
-            <Button icon={<Delete20Regular />} onClick={clearApplicationData}>Clear Stores</Button>
+          <Tooltip content="Clear application data stored locally in the browser" relationship="description">
+            <Button icon={<Delete20Regular />} onClick={() => setConfirmClearOpen(true)}>Clear Stores</Button>
           </Tooltip>
         </div>
+
+        {isConfirmClearOpen && (
+          <div className={styles.confirmBox} role="region" aria-label="Confirm clear local data">
+            <Text size={200}>
+              Clear local game, players, and settings in this browser? If signed in with Google, you will be signed out. Your cloud-synced data is not deleted.
+            </Text>
+            <div className={styles.confirmActions}>
+              <Button appearance="secondary" size="small" onClick={() => setConfirmClearOpen(false)}>Cancel</Button>
+              <Button appearance="primary" size="small" onClick={confirmClearApplicationData}>Clear local data</Button>
+            </div>
+          </div>
+        )}
 
         <Divider />
 

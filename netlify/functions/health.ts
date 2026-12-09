@@ -1,4 +1,5 @@
 import type { Config } from '@netlify/functions';
+import { json } from '../lib/handler';
 import { ConfigError, getDb } from '../lib/mongo';
 
 /**
@@ -9,14 +10,14 @@ import { ConfigError, getDb } from '../lib/mongo';
 export default async (): Promise<Response> => {
   try {
     await getDb().command({ ping: 1 });
-    return Response.json({ ok: true });
+    return json({ ok: true });
   } catch (error) {
     if (error instanceof ConfigError) {
       console.error('health: ' + error.message);
-      return Response.json({ ok: false, error: 'Server is not configured.' }, { status: 500 });
+      return json({ ok: false, error: 'Server is not configured.' }, 500);
     }
     console.error('health: ping failed', error);
-    return Response.json({ ok: false, error: 'Database unavailable.' }, { status: 503 });
+    return json({ ok: false, error: 'Database unavailable.' }, 503);
   }
 };
 

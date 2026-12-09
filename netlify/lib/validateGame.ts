@@ -3,7 +3,9 @@ import type { ActivityLogEntry, DeckState, PlayerHand, SavedGame, SavedGameSnaps
 import { cloneSessionSummary, isSessionSummary } from '../../src/functions/session';
 import { isTableRules, tableRulesFrom } from '../../src/types/TableRules';
 import { cloneBotAccounts, isBotAccountState, isWorkTaskId } from '../../src/types/Work';
-import { isFiniteNumber, isObject, isStats, parseJsonBody } from './validate';
+import { BOT_IDS, isFiniteNumber, isObject, isSafeMapKey, isStats, parseJsonBody, pickStats } from './validate';
+
+export { BOT_IDS };
 
 /**
  * The largest request body a game PUT accepts. A long game with the activity log
@@ -20,11 +22,6 @@ const CARD_KEY = /^[A-Za-z]{1,12}_[A-Za-z0-9]{1,12}(?:_\d{1,3})?$/;
 const ROUND_RESULTS = ['blackjack', 'win', 'push', 'loss'];
 const PLAYER_ROLES = ['human', 'bot', 'dealer'];
 const ACTIVITY_EVENTS = ['game', 'round', 'deal', 'draw', 'ante', 'bet', 'double', 'split', 'stay', 'insurance', 'surrender', 'win', 'loss', 'push', 'shuffle', 'work'];
-/**
- * The computer characters, by profile id. Kept here rather than read from
- * src/characters.ts, which imports SVG portraits; a test holds the two in step.
- */
-export const BOT_IDS = ['ogion', 'shevek', 'haber', 'genly-ai'] as const;
 
 const isCardKeys = (value: unknown): value is string[] =>
   Array.isArray(value) && value.length <= MAX_CARDS && value.every((key) => typeof key === 'string' && CARD_KEY.test(key));
@@ -56,13 +53,12 @@ function isHand(value: unknown, depth = 0): value is PlayerHand {
 }
 
 function isDeckState(value: unknown): value is DeckState {
-  return isObject(value)
-    && isCardKeys(value.cardKeys)
-    && isCardKeys(value.drawnKeys)
-    && isCardKeys(value.selectedKeys)
-    && isObject(value.playerHands)
-    && Object.values(value.playerHands).length <= MAX_SEATS
-    && Object.values(value.playerHands).every((hand) => isHand(hand));
+  if (!isObject(value) || !isCardKeys(value.cardKeys) || !isCardKeys(value.drawnKeys) || !isCardKeys(value.selectedKeys) || !isObject(value.playerHands)) {
+    return false;
+  }
+  const entries = Object.entries(value.playerHands);
+  return entries.length <= MAX_SEATS
+    && entries.every(([key, hand]) => isSafeMapKey(key) && isHand(hand));
 }
 
 /** A seat at the table: the fields of IPlayer, each checked by type */
@@ -87,7 +83,7 @@ function isPlayersState(value: unknown): value is IPlayerStoreState {
   if (!isObject(value) || !isObject(value.players) || !isShortText(40)(value.lastWriteTime)) return false;
   const seats = Object.entries(value.players);
   return seats.length <= MAX_SEATS
-    && seats.every(([key, player]) => isPlayer(player, key))
+    && seats.every(([key, player]) => isSafeMapKey(key) && isPlayer(player, key))
     && optional(value.activePlayerKeys, (keys) => Array.isArray(keys) && keys.length <= MAX_SEATS && keys.every(isShortText(64)))
     && optional(value.currentPlayerKey, isShortText(64));
 }
@@ -174,7 +170,7 @@ function pickGameSnapshot({ deck, players, game }: SavedGameSnapshot): SavedGame
     },
     players: {
       ...pick(players, ['activePlayerKeys', 'currentPlayerKey', 'lastWriteTime']),
-      players: Object.fromEntries(Object.entries(players.players).map(([key, player]) => [key, { ...pick(player, PLAYER_FIELDS), stats: { ...player.stats } }])),
+      players: Object.fromEntries(Object.entries(players.players).map(([key, player]) => [key, { ...pick(player, PLAYER_FIELDS), stats: pickStats(player.stats) }])),
     },
     game: {
       ...pick(game, GAME_FIELDS),

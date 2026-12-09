@@ -102,9 +102,13 @@ describe('pushRemote', () => {
     expect(JSON.parse(init.body)).toEqual({ profiles });
   });
 
-  it('returns undefined when the write is refused or fails', async () => {
+  it('returns undefined when the write is refused or fails, and conflict on 409', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ error: 'Body too large.' }, 413)));
     expect(await pushRemote('game', OWNER, {})).toBeUndefined();
+    const conflictFetch = vi.fn().mockResolvedValue(jsonResponse({ error: 'Conflict.', updatedAt: 100 }, 409));
+    vi.stubGlobal('fetch', conflictFetch);
+    expect(await pushRemote('game', OWNER, {}, false, 50)).toBe('conflict');
+    expect(conflictFetch.mock.calls[0][1].headers['X-Expected-Updated-At']).toBe('50');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     expect(await pushRemote('game', OWNER, {})).toBeUndefined();
   });
@@ -157,9 +161,15 @@ describe('signInWithGoogle and signOutGoogle', () => {
     });
     expect(listener).toHaveBeenCalledTimes(1);
 
-    // Signing out clears the Google account and notifies listeners
+    // Signing out clears the Google account, local stores, and notifies listeners
+    localStorage.setItem(StoreName.GAMESTORE, '{"round":5}');
+    localStorage.setItem(StoreName.PROFILESTORE, '{"selectedId":"chris"}');
+    localStorage.setItem(StoreName.SETTINGSTORE, '{"themeMode":"light"}');
     signOutGoogle();
     expect(loadSyncState()).toEqual({ syncedAt: { profiles: 0, game: 0, settings: 0 } });
+    expect(localStorage.getItem(StoreName.GAMESTORE)).toBeNull();
+    expect(localStorage.getItem(StoreName.PROFILESTORE)).toBeNull();
+    expect(localStorage.getItem(StoreName.SETTINGSTORE)).toBeNull();
     expect(listener).toHaveBeenCalledTimes(2);
     unsubscribe();
   });

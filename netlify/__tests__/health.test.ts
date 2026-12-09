@@ -23,6 +23,8 @@ describe('health function', () => {
     command.mockResolvedValueOnce({ ok: 1 });
     const response = await handler();
     expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     expect(await response.json()).toEqual({ ok: true });
     expect(command).toHaveBeenCalledWith({ ping: 1 });
   });

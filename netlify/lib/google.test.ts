@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GOOGLE_JWKS_URL, readGoogleClientId, resetGoogleKeys, verifyGoogleCredential } from './google';
+import { GOOGLE_JWKS_URL, JWKS_REFETCH_COOLDOWN_MS, readGoogleClientId, resetGoogleKeys, verifyGoogleCredential } from './google';
 import { ConfigError } from './mongo';
 
 const CLIENT_ID = '1234567890-abcdef.apps.googleusercontent.com';
@@ -22,6 +22,7 @@ function makeToken(
     sub: '107691503500061507151',
     name: 'Chris Odegard',
     email: 'chris@example.com',
+    email_verified: true,
     picture: 'https://lh3.googleusercontent.com/a/avatar',
     iat: nowSec - 60,
     exp: nowSec + 3600,
@@ -98,5 +99,69 @@ describe('verifyGoogleCredential', () => {
 
     const otherKey = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
     expect(await verifyGoogleCredential(makeToken({}, {}, otherKey), CLIENT_ID)).toBeUndefined();
+  });
+
+  it('rejects malformed JWT segments and future nbf claims', async () => {
+    expect(await verifyGoogleCredential('a.b', CLIENT_ID)).toBeUndefined();
+    expect(await verifyGoogleCredential('..', CLIENT_ID)).toBeUndefined();
+    expect(await verifyGoogleCredential('not-json.not-json.sig', CLIENT_ID)).toBeUndefined();
+    const futureNbf = Math.floor(Date.now() / 1000) + 300;
+    expect(await verifyGoogleCredential(makeToken({ nbf: futureNbf }), CLIENT_ID)).toBeUndefined();
+  });
+
+  it('omits unverified email and does not derive display name from it', async () => {
+    const unverified = makeToken({ name: undefined, email: 'unverified@example.com', email_verified: false, picture: undefined });
+    expect(await verifyGoogleCredential(unverified, CLIENT_ID)).toEqual({
+      sub: '107691503500061507151',
+      name: 'Google Player',
+    });
+
+    const missingFlag = makeToken({ name: 'Chris', email: 'unverified@example.com', email_verified: undefined, picture: undefined });
+    expect(await verifyGoogleCredential(missingFlag, CLIENT_ID)).toEqual({
+      sub: '107691503500061507151',
+      name: 'Chris',
+    });
+  });
+
+  it('throttles JWKS refetch on unknown kid, shares in-flight fetches, and supports key rotation after cooldown', async () => {
+    const { publicKey: pub2, privateKey: priv2 } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const jwk2 = { ...pub2.export({ format: 'jwk' }), kid: 'rotated-key-2', alg: 'RS256', use: 'sig' };
+
+    const fetchMock = vi.mocked(fetch);
+    // Concurrent initial fetches share one outbound request
+    const token1 = makeToken();
+    const [r1, r2] = await Promise.all([
+      verifyGoogleCredential(token1, CLIENT_ID),
+      verifyGoogleCredential(token1, CLIENT_ID),
+    ]);
+    expect(r1?.sub).toBe('107691503500061507151');
+    expect(r2?.sub).toBe('107691503500061507151');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Unknown kid within cooldown does not trigger refetch
+    const rotatedToken = makeToken({}, { kid: 'rotated-key-2' }, priv2);
+    expect(await verifyGoogleCredential(rotatedToken, CLIENT_ID)).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // After cooldown expires, unknown kid triggers a refetch and verifies with the rotated key
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + JWKS_REFETCH_COOLDOWN_MS + 1000);
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ keys: [jwk, jwk2] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' },
+      }),
+    );
+    try {
+      const rotatedIdentity = await verifyGoogleCredential(rotatedToken, CLIENT_ID);
+      expect(rotatedIdentity?.sub).toBe('107691503500061507151');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('throws when Google JWKS endpoint returns a non-200 status', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('error', { status: 502 }));
+    await expect(verifyGoogleCredential(makeToken(), CLIENT_ID)).rejects.toThrow('Google certs responded with 502');
   });
 });

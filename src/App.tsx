@@ -12,8 +12,9 @@ const OptionsPanel = React.lazy(() => import('./components/OptionsPanel').then((
 const PlayersDialog = React.lazy(() => import('./components/PlayersDialog').then((m) => ({ default: m.PlayersDialog })));
 import { GameContext, GameDispatchContext, GameStatusContext, PlayersDialogContext, ProfileContext, ProfileDispatchContext, SettingContext, SettingDispatchContext, useSettingContext } from './context';
 import { GameAction, GameStatus } from './enums';
-import { allPlayers, botAccountsFor, collectStats, gameReducer, isBetweenHands, loadGameState, loadProfiles, loadSettings, profileReducer, rosterSignature, saveGameState, saveProfiles, saveSettings, seatsFor, settingReducer, stampAction, useCommunitySync, useGameSync, useProfileSync, useSettingSync, useTabLock } from './functions';
+import { allPlayers, botAccountsFor, collectStats, diffStats, gameReducer, isBetweenHands, loadGameState, loadProfiles, loadSettings, profileReducer, rosterSignature, saveGameState, saveProfiles, saveSettings, seatsFor, settingReducer, stampAction, useCommunitySync, useGameSync, useProfileSync, useSettingSync, useTabLock } from './functions';
 import { GameReducerAction } from './interfaces';
+import { PlayerStats } from './types';
 import { createAppTheme, isDarkMode, PAGE_GUTTER, resolveThemeMode, usePrefersDark } from './theme';
 
 // The page behind the table: a striped felt drawn from the brand color, so it follows
@@ -85,11 +86,12 @@ const ActiveGame: React.FC = () => {
     gameDispatch({ type: GameAction.EvaluateGame });
   }, [statusKey, gameState.gameStatus, gameDispatch]);
 
-  // When a round settles (or starts and advances away work), carry each player's updated
-  // stats and character accounts back to their profile. Only transitions count, so a
-  // restored round is not added twice.
+  // When a round settles (or starts and advances away work), carry each player's stat
+  // deltas and character accounts back to their profile. Using per-hand deltas ensures
+  // newer cloud/merged profile totals are never overwritten by stale seat snapshots.
   const wasSettled = React.useRef(gameState.gameStatusFlag);
   const lastSyncedRound = React.useRef(`${gameState.round}:${gameState.turnCount}`);
+  const lastSeatStats = React.useRef(collectStats(allPlayers(gameState.playerStore)));
   React.useEffect(() => {
     const wasSettledBefore = wasSettled.current;
     wasSettled.current = gameState.gameStatusFlag;
@@ -97,13 +99,22 @@ const ActiveGame: React.FC = () => {
     const roundStarted = lastSyncedRound.current !== roundKey && gameState.gameStatus !== GameStatus.Init && gameState.turnCount > 0;
     lastSyncedRound.current = roundKey;
 
+    const currentStats = collectStats(allPlayers(gameState.playerStore));
     if ((!wasSettledBefore && gameState.gameStatusFlag) || roundStarted) {
-      profileDispatch({
-        type: 'syncStats',
-        stats: collectStats(allPlayers(gameState.playerStore)),
-        botAccounts: gameState.botAccounts,
-      });
+      const deltas: Record<string, Partial<PlayerStats>> = {};
+      for (const [id, stats] of Object.entries(currentStats)) {
+        const delta = diffStats(lastSeatStats.current[id], stats);
+        if (delta) deltas[id] = delta;
+      }
+      if (Object.keys(deltas).length > 0 || gameState.botAccounts) {
+        profileDispatch({
+          type: 'syncStats',
+          deltas,
+          botAccounts: gameState.botAccounts,
+        });
+      }
     }
+    lastSeatStats.current = currentStats;
   }, [gameState]);
 
   // A roster change between hands seats the new players at once. During a hand it is

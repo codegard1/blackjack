@@ -12,6 +12,7 @@ import {
   isCharacterWorkState,
   isWorkTaskId,
 } from "../types";
+import { calculateWinLossRatio } from "./playerStore";
 import { chooseTask, defaultBotAccount, returnThreshold } from "./work";
 
 /** The dealer's profile id; the dealer's seat key in every game */
@@ -155,9 +156,13 @@ export function profileReducer(state: ProfileState, action: IProfileAction): Pro
       return {
         ...state,
         profiles: state.profiles.map((profile) => {
-          const nextStats = action.stats[profile.id] ? { ...action.stats[profile.id] } : profile.stats;
+          const delta = action.deltas?.[profile.id];
+          const snapshot = action.stats?.[profile.id];
           const account = isBotId(profile.id) ? action.botAccounts?.[profile.id] : undefined;
-          if (!action.stats[profile.id] && !account) return profile;
+          if (!delta && !snapshot && !account) return profile;
+          const nextStats = delta
+            ? applyStatsDelta(profile.stats, delta)
+            : snapshot ? { ...snapshot } : profile.stats;
           return {
             ...profile,
             stats: nextStats,
@@ -275,6 +280,49 @@ export function seatsFor(state: ProfileState): IPlayerOptions[] {
 /** Each player's current stats, keyed by profile id */
 export function collectStats(players: IPlayer[]): Record<string, PlayerStats> {
   return Object.fromEntries(players.map((player) => [player.key, { ...player.stats }]));
+}
+
+const ADDITIVE_STAT_KEYS = [
+  'numberOfGamesPlayed',
+  'numberOfGamesWon',
+  'numberOfGamesLost',
+  'numberOfTimesBlackjack',
+  'numberOfTimesBusted',
+  'numberOfTimesSurrendered',
+  'totalWinnings',
+  'netResult',
+] as const;
+
+/**
+ * Compute per-key stat deltas between a previous seat snapshot and the current one.
+ * Returns undefined when nothing increased (or when the seat was reset to fewer hands).
+ */
+export function diffStats(before: PlayerStats | undefined, after: PlayerStats): Partial<PlayerStats> | undefined {
+  const prevPlayed = before?.numberOfGamesPlayed ?? 0;
+  if (after.numberOfGamesPlayed < prevPlayed) return undefined;
+  const delta: Partial<PlayerStats> = {};
+  let changed = false;
+  for (const key of ADDITIVE_STAT_KEYS) {
+    const diff = (after[key] ?? 0) - (before?.[key] ?? 0);
+    if (diff !== 0) {
+      delta[key] = diff;
+      changed = true;
+    }
+  }
+  return changed ? delta : undefined;
+}
+
+/** Add a stat delta onto a profile's lifetime stats and recompute winLossRatio */
+export function applyStatsDelta(base: PlayerStats, delta: Partial<PlayerStats>): PlayerStats {
+  const next: PlayerStats = { ...emptyStats(), ...base };
+  for (const key of ADDITIVE_STAT_KEYS) {
+    const inc = delta[key];
+    if (typeof inc === 'number' && inc !== 0) {
+      next[key] = (next[key] ?? 0) + inc;
+    }
+  }
+  next.winLossRatio = calculateWinLossRatio(next);
+  return next;
 }
 
 /**
