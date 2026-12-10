@@ -9,9 +9,12 @@ import handler, { config } from '../functions/profiles';
 
 const findOne = vi.fn();
 const updateOne = vi.fn();
+const deleteOne = vi.fn();
 const createIndex = vi.fn();
 const updateMany = vi.fn();
-const getDb = vi.fn(() => ({ collection: () => ({ findOne, updateOne, updateMany, createIndex, dbName: 'blackjack', collectionName: 'profiles' }) }));
+const getDb = vi.fn(() => ({
+  collection: (collectionName: string) => ({ findOne, updateOne, deleteOne, updateMany, createIndex, dbName: 'blackjack', collectionName }),
+}));
 
 vi.mock('../lib/mongo', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/mongo')>(),
@@ -184,5 +187,23 @@ describe('profiles function', () => {
     const createConflict = await putWithExpected('0');
     expect(createConflict.status).toBe(409);
     expect(await createConflict.json()).toEqual({ error: 'Conflict.', updatedAt: 1700000000999 });
+  });
+
+  it('retires merged anonymous browser owner from profiles and npcLedger on Google merge PUT (#231)', async () => {
+    const googleOwner = mintOwnerId('google', SECRET, '107691503500061507151');
+    updateOne.mockResolvedValueOnce({ acknowledged: true, matchedCount: 1 });
+    deleteOne.mockResolvedValue({ acknowledged: true, deletedCount: 1 });
+
+    const response = await handler(new Request('http://localhost/api/profiles', {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${googleOwner}`,
+        'X-Merged-From-Owner': OWNER,
+      },
+      body: JSON.stringify({ profiles }),
+    }));
+    expect(response.status).toBe(200);
+    expect(deleteOne).toHaveBeenCalledTimes(2);
+    expect(deleteOne).toHaveBeenCalledWith({ _id: OWNER });
   });
 });

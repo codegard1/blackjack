@@ -1,9 +1,11 @@
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreName } from '../enums';
 import { CommunityStats, emptyTally, PlayerStats, Tally } from '../types';
-import { characterRecord, emptyCommunity, getCommunity, refreshCommunity, resetCommunity, roundsElsewhere, toCommunity, withCommunity } from './community';
+import { characterRecord, emptyCommunity, getCommunity, refreshCommunity, resetCommunity, roundsElsewhere, toCommunity, useCommunitySync, withCommunity } from './community';
 import { historyRounds } from './history';
 import { emptyStats } from './profiles';
+import { signOutGoogle } from './remote';
 
 const OWNER = 'browser:3b2e6c1e-4f55-4a9e-9c1a-1d2e3f4a5b6c.c2lnbmF0dXJlLXNpZ25hdHVyZS1zaWc';
 
@@ -91,5 +93,34 @@ describe('refreshCommunity', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ error: 'Unknown owner id.' }, { status: 403 }))));
     await refreshCommunity();
     expect(JSON.parse(localStorage.getItem(StoreName.SYNCSTORE)!).ownerId).toBeUndefined();
+  });
+
+  it('re-fetches and updates counted when sync state changes (sign-in/sign-out) even if generatedAt is unchanged (#231)', async () => {
+    const NEW_OWNER = 'browser:4c3f7d2f-5e66-4b0f-8d2b-2e3f4a5b6c7d.c2lnbmF0dXJlLXNpZ25hdHVyZS1zaWc';
+    const nextCommunity: CommunityStats = {
+      generatedAt: community.generatedAt,
+      stats: community.stats,
+      counted: { ogion: tally(0) },
+    };
+    const fetchMock = vi.fn()
+      // 1. Initial mount fetch for OWNER
+      .mockResolvedValueOnce(Response.json(community))
+      // 2. After sign-out, ensureOwnerId mints NEW_OWNER
+      .mockResolvedValueOnce(Response.json({ ownerId: NEW_OWNER }, { status: 201 }))
+      // 3. Re-fetch for NEW_OWNER with same generatedAt but different counted
+      .mockResolvedValueOnce(Response.json(nextCommunity));
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderHook(() => useCommunitySync({ enabled: true }));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(getCommunity().counted.ogion?.numberOfGamesPlayed).toBe(10);
+
+    await act(async () => {
+      signOutGoogle();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(getCommunity().counted.ogion?.numberOfGamesPlayed).toBe(0);
   });
 });

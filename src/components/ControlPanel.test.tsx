@@ -213,6 +213,55 @@ describe('player controls', () => {
     input.remove();
   });
 
+  it('ignores keyboard shortcuts during the insurance phase, animation waits, and open dialogs (#219)', () => {
+    // 1. Animation wait (PotAnimationContext = true)
+    const waitingDispatch = renderControls(GameStatus.InProgress, 'chris', ['Club_10', 'Heart_6'], true);
+    for (const key of ['h', 's', 'd', 'w']) {
+      fireEvent.keyDown(document.body, { key });
+    }
+    expect(waitingDispatch).not.toHaveBeenCalled();
+    cleanup();
+
+    // 2. Open modal dialog
+    const modalDispatch = renderControls(GameStatus.InProgress, 'chris', ['Club_10', 'Heart_6']);
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    const modalBtn = document.createElement('button');
+    dialog.append(modalBtn);
+    document.body.append(dialog);
+    fireEvent.keyDown(modalBtn, { key: 'h' });
+    fireEvent.keyDown(document.body, { key: 's' });
+    expect(modalDispatch).not.toHaveBeenCalled();
+    dialog.remove();
+    cleanup();
+
+    // 3. Insurance phase open
+    const state = gameReducer(createGameState(), {
+      type: GameAction.NewGame,
+      playerKeys: ['chris', 'dealer'],
+      tableRules: { numberOfDecks: '1', dealerSoft17: 'stand', blackjackPayout: '3:2', insurance: true },
+    });
+    state.playerStore = setCurrentPlayer(antePlayer(state.playerStore, 'chris', state.minimumBet).store, 'chris');
+    state.deck = updateHand(state.deck, 'chris', 0, (h) => ({ ...h, cards: ['Club_10', 'Heart_6'], stake: 25 }));
+    state.deck = updateHand(state.deck, 'dealer', 0, (h) => ({ ...h, cards: ['Spade_7', 'Heart_14'] }));
+    state.gameStatus = GameStatus.InProgress;
+    state.isInsuranceOpen = true;
+    state.controllingPlayer = undefined;
+    const insuranceDispatch = vi.fn();
+    render(
+      <GameContext.Provider value={state}>
+        <GameDispatchContext.Provider value={insuranceDispatch}>
+          <ControlPanel playerKey="chris" />
+        </GameDispatchContext.Provider>
+      </GameContext.Provider>,
+    );
+    for (const key of ['h', 's', 'd', 'w']) {
+      fireEvent.keyDown(document.body, { key });
+    }
+    expect(insuranceDispatch).not.toHaveBeenCalled();
+  });
+
   it('focuses Next hand when the round ends and does not allow Deal during a hand', () => {
     renderControls(GameStatus.RoundOver, 'chris');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next hand' }));

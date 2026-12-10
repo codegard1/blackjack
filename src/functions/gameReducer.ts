@@ -93,6 +93,7 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
     }
 
     case GameAction.Bet: {
+      if (state.isInsuranceOpen) return state;
       const { playerKey, betAmount } = action;
       const { store, paid } = betPlayer(state.playerStore, playerKey, betAmount);
       if (!paid) return state;
@@ -262,6 +263,7 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
     }
 
     case GameAction.Stay: {
+      if (state.isInsuranceOpen) return state;
       const { playerKey, handIndex } = action;
       const stayingPlayerKey = playerKey ?? state.playerStore.currentPlayerKey;
       const stayingPlayer = stayingPlayerKey ? getPlayer(state.playerStore, stayingPlayerKey) : undefined;
@@ -305,6 +307,7 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
 
     // Draw card(s) from the deck
     case GameAction.Draw: {
+      if (state.isInsuranceOpen) return state;
       const { playerKey, handIndex, deckSide, numberOfCards } = action;
       const _num = numberOfCards ?? 1;
       let next = state;
@@ -390,7 +393,7 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
       next = recordActivity(next, player.title, `doubled down for $${stake}`, 'double', { amount: -stake });
 
       next = applyAction(next, { type: GameAction.Draw, playerKey: key, handIndex: index, deckSide: 'top', numberOfCards: 1 }, rng);
-      if (next.gameStatus === GameStatus.InProgress && !getPlayer(next.playerStore, key)?.isBusted) {
+      if (next.gameStatus === GameStatus.InProgress && !getPlayerHand(next.deck, key, index)?.isBusted) {
         next = applyAction(next, { type: GameAction.Stay, playerKey: key, handIndex: index }, rng);
       }
       return next;

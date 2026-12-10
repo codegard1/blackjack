@@ -126,7 +126,7 @@ export function useRemoteSync<T>({
     void (async () => {
       const ownerId = await ensureOwnerId();
       if (cancelled || ownerId === undefined) return;
-      const { syncedAt, mergeAnonymous } = loadSyncState();
+      const { syncedAt, mergeAnonymous, mergedFromOwnerId } = loadSyncState();
       const remote = await fetchRemote(kind, ownerId);
       if (cancelled) return;
 
@@ -141,7 +141,7 @@ export function useRemoteSync<T>({
           markSynced(kind, remote.updatedAt);
           callbacks.current.replace(merged);
           if (serializedMerged !== JSON.stringify(remoteForm)) {
-            const pushedAt = await pushRemote(kind, ownerId, mergedForm, false, remote.updatedAt);
+            const pushedAt = await pushRemote(kind, ownerId, mergedForm, false, remote.updatedAt, mergedFromOwnerId);
             if (!cancelled && typeof pushedAt === 'number') markSynced(kind, pushedAt);
           }
           ready.current = true;

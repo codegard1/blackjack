@@ -383,6 +383,7 @@ describe('mergeStats and mergeProfileStates', () => {
       numberOfGamesLost: 1,
       numberOfTimesBlackjack: 1,
       numberOfTimesBusted: 0,
+      numberOfTimesSurrendered: 1,
       totalWinnings: 150,
       netResult: 100,
     };
@@ -393,6 +394,7 @@ describe('mergeStats and mergeProfileStates', () => {
       numberOfGamesLost: 3,
       numberOfTimesBlackjack: 0,
       numberOfTimesBusted: 2,
+      numberOfTimesSurrendered: 2,
       totalWinnings: 100,
       netResult: -50,
     };
@@ -403,9 +405,10 @@ describe('mergeStats and mergeProfileStates', () => {
       numberOfGamesLost: 4,
       numberOfTimesBlackjack: 1,
       numberOfTimesBusted: 2,
+      numberOfTimesSurrendered: 3,
       totalWinnings: 250,
       netResult: 50,
-      winLossRatio: 50,
+      winLossRatio: 5 / 4,
     });
   });
 

@@ -33,7 +33,7 @@ export function withHistory(id: string, stats: PlayerStats): PlayerStats {
   const combined: PlayerStats = { ...stats };
   for (const key of Object.keys(history)) {
     if (key === 'winLossRatio') continue;
-    combined[key] = (stats[key] ?? 0) + history[key];
+    combined[key] = (stats[key] ?? 0) + (history[key] ?? 0);
   }
   const won = combined.numberOfGamesWon;
   const lost = combined.numberOfGamesLost;

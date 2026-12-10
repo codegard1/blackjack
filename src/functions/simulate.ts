@@ -64,11 +64,14 @@ function playRound(state: GameState, rng: () => number, onStep?: SimulationOptio
   for (let moves = 0; state.gameStatus === GameStatus.InProgress; moves++) {
     const key = state.controllingPlayer;
     if (!key || moves > MAX_MOVES_PER_ROUND) throw new Error(`Round ${state.round} did not finish`);
-    const move = decideSeatMove(state, key, rng);
+    const handIndex = state.activeHandIndex;
+    const move = decideSeatMove(state, key, rng, handIndex);
     const prev = state;
-    state = move === 'hit' ? gameReducer(state, { type: GameAction.Draw, playerKey: key, deckSide: 'top', numberOfCards: 1 })
-      : move === 'double' ? gameReducer(state, { type: GameAction.DoubleDown, playerKey: key })
-      : gameReducer(state, { type: GameAction.Stay, playerKey: key });
+    state = move === 'hit' ? gameReducer(state, { type: GameAction.Draw, playerKey: key, handIndex, deckSide: 'top', numberOfCards: 1 })
+      : move === 'double' ? gameReducer(state, { type: GameAction.DoubleDown, playerKey: key, handIndex })
+      : move === 'split' ? gameReducer(state, { type: GameAction.Split, playerKey: key, handIndex })
+      : move === 'surrender' ? gameReducer(state, { type: GameAction.Surrender, playerKey: key, handIndex })
+      : gameReducer(state, { type: GameAction.Stay, playerKey: key, handIndex });
     onStep?.(prev, state);
   }
   return state;
@@ -114,7 +117,7 @@ export function simulateHistory(options: SimulationOptions): SimulationResult {
         allPlayers(state.playerStore).forEach((player) => {
           stats[player.key] = { ...player.stats };
           net[player.key] += player.net ?? 0;
-          if (isBot(player)) {
+          if (isBot(player) && !player.isSittingOut) {
             const series = balanceHistory[player.key];
             series.push(player.bank);
             if (series.length > SIMULATED_BALANCE_POINTS) series.shift();

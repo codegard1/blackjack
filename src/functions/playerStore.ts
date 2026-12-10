@@ -351,7 +351,7 @@ export function updatePlayerStats(
   return updatePlayer(store, key, (player) => {
     const stats: PlayerStats = { ...player.stats };
     for (const [statKey, value] of Object.entries(statsFrame)) {
-      if (statKey === 'winLossRatio') continue;
+      if (statKey === 'winLossRatio' || typeof value !== 'number') continue;
       stats[statKey] = (stats[statKey] ?? 0) + value;
     }
     stats.winLossRatio = calculateWinLossRatio(stats);

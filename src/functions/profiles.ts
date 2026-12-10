@@ -2,6 +2,7 @@ import { BOTS, CHARACTERS, DEALER, DEALER_ID, MAX_OPPONENTS, getCharacter, isBot
 import { playerDefaults, STARTING_BANK } from "../definitions";
 import { IPlayer, IPlayerOptions, IProfileAction } from "../interfaces";
 import {
+  ADDITIVE_PLAYER_STAT_KEYS,
   BotAccountState,
   MAX_BALANCE_HISTORY,
   PlayerProfile,
@@ -282,17 +283,6 @@ export function collectStats(players: IPlayer[]): Record<string, PlayerStats> {
   return Object.fromEntries(players.map((player) => [player.key, { ...player.stats }]));
 }
 
-const ADDITIVE_STAT_KEYS = [
-  'numberOfGamesPlayed',
-  'numberOfGamesWon',
-  'numberOfGamesLost',
-  'numberOfTimesBlackjack',
-  'numberOfTimesBusted',
-  'numberOfTimesSurrendered',
-  'totalWinnings',
-  'netResult',
-] as const;
-
 /**
  * Compute per-key stat deltas between a previous seat snapshot and the current one.
  * Returns undefined when nothing increased (or when the seat was reset to fewer hands).
@@ -302,7 +292,7 @@ export function diffStats(before: PlayerStats | undefined, after: PlayerStats): 
   if (after.numberOfGamesPlayed < prevPlayed) return undefined;
   const delta: Partial<PlayerStats> = {};
   let changed = false;
-  for (const key of ADDITIVE_STAT_KEYS) {
+  for (const key of ADDITIVE_PLAYER_STAT_KEYS) {
     const diff = (after[key] ?? 0) - (before?.[key] ?? 0);
     if (diff !== 0) {
       delta[key] = diff;
@@ -315,7 +305,7 @@ export function diffStats(before: PlayerStats | undefined, after: PlayerStats): 
 /** Add a stat delta onto a profile's lifetime stats and recompute winLossRatio */
 export function applyStatsDelta(base: PlayerStats, delta: Partial<PlayerStats>): PlayerStats {
   const next: PlayerStats = { ...emptyStats(), ...base };
-  for (const key of ADDITIVE_STAT_KEYS) {
+  for (const key of ADDITIVE_PLAYER_STAT_KEYS) {
     const inc = delta[key];
     if (typeof inc === 'number' && inc !== 0) {
       next[key] = (next[key] ?? 0) + inc;
@@ -326,24 +316,25 @@ export function applyStatsDelta(base: PlayerStats, delta: Partial<PlayerStats>):
 }
 
 /**
- * Sum two lifetime stat records, recomputing the win-loss ratio from the combined
- * games played and won.
+ * Sum two lifetime stat records across all additive keys, recomputing the win-loss
+ * ratio with the same quotient formula used everywhere else in the app.
  */
 export function mergeStats(a: PlayerStats, b: PlayerStats): PlayerStats {
   const first = { ...emptyStats(), ...a };
   const second = { ...emptyStats(), ...b };
-  const numberOfGamesPlayed = first.numberOfGamesPlayed + second.numberOfGamesPlayed;
-  const numberOfGamesWon = first.numberOfGamesWon + second.numberOfGamesWon;
-  return {
-    numberOfGamesPlayed,
-    numberOfGamesWon,
-    numberOfGamesLost: first.numberOfGamesLost + second.numberOfGamesLost,
-    numberOfTimesBlackjack: first.numberOfTimesBlackjack + second.numberOfTimesBlackjack,
-    numberOfTimesBusted: first.numberOfTimesBusted + second.numberOfTimesBusted,
-    totalWinnings: first.totalWinnings + second.totalWinnings,
-    netResult: (first.netResult ?? 0) + (second.netResult ?? 0),
-    winLossRatio: numberOfGamesPlayed > 0 ? Math.round((numberOfGamesWon / numberOfGamesPlayed) * 100) : 0,
-  };
+  const merged: PlayerStats = { ...emptyStats() };
+  for (const key of ADDITIVE_PLAYER_STAT_KEYS) {
+    const sum = (first[key] ?? 0) + (second[key] ?? 0);
+    if (key === 'numberOfTimesSurrendered') {
+      if (sum > 0 || first.numberOfTimesSurrendered !== undefined || second.numberOfTimesSurrendered !== undefined) {
+        merged.numberOfTimesSurrendered = sum;
+      }
+    } else {
+      merged[key] = sum;
+    }
+  }
+  merged.winLossRatio = calculateWinLossRatio(merged);
+  return merged;
 }
 
 /** Whether a profile store has any played hands, added players, chosen opponents, or updated bot accounts */

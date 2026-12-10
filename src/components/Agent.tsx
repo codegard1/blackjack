@@ -20,7 +20,7 @@ export const BOT_ACTION_DELAY_MS = 1000;
 export const Agent: React.FC<IAgentProps> = (props) => {
 
   const { gameDispatch } = useGameContext();
-  const { hasControl, gameStatus, handValue, cardCount, playerKey, handIndex = 0, delayMs = DEALER_ACTION_DELAY_MS, isPaused = false } = props;
+  const { hasControl, gameStatus, handValue, cardCount, handCount = 1, playerKey, handIndex = 0, delayMs = DEALER_ACTION_DELAY_MS, isPaused = false } = props;
 
   // the latest decision function, read when the delay is up, so a re-render does not reschedule
   const decide = React.useRef(props.decide);
@@ -37,13 +37,15 @@ export const Agent: React.FC<IAgentProps> = (props) => {
         gameDispatch({ type: GameAction.DoubleDown, playerKey, ...(handIndex ? { handIndex } : {}) });
       } else if (move === 'split') {
         gameDispatch({ type: GameAction.Split, playerKey, ...(handIndex ? { handIndex } : {}) });
+      } else if (move === 'surrender') {
+        gameDispatch({ type: GameAction.Surrender, playerKey, ...(handIndex ? { handIndex } : {}) });
       } else {
         gameDispatch({ type: GameAction.Stay, playerKey, ...(handIndex ? { handIndex } : {}) });
       }
     }, delayMs);
 
     return () => window.clearTimeout(timeoutId);
-  }, [gameDispatch, isPaused, hasControl, gameStatus, handValue.highest, cardCount, playerKey, handIndex, delayMs]);
+  }, [gameDispatch, isPaused, hasControl, gameStatus, handValue.highest, cardCount, handCount, playerKey, handIndex, delayMs]);
 
   return null;
 }

@@ -36,6 +36,8 @@ export type SyncState = {
   user?: GoogleUser;
   /** true right after signing in from an anonymous browser, until profiles reconcile */
   mergeAnonymous?: boolean;
+  /** previous signed anonymous browser owner id, cleared once merged into Google */
+  mergedFromOwnerId?: string;
   syncedAt: Record<SyncKind, number>;
 };
 
@@ -89,10 +91,16 @@ function toSyncState(value: unknown): SyncState | undefined {
     }
   }
   const user = value.ownerId.startsWith(`${GOOGLE_KIND}:`) ? toGoogleUser(value.user) : undefined;
+  const mergedFromOwnerId = typeof value.mergedFromOwnerId === 'string'
+    && SIGNED_OWNER_ID.test(value.mergedFromOwnerId)
+    && value.mergedFromOwnerId.startsWith(`${OWNER_KIND}:`)
+    ? value.mergedFromOwnerId
+    : undefined;
   return {
     ownerId: value.ownerId,
     ...(user ? { user } : {}),
     ...(value.mergeAnonymous === true ? { mergeAnonymous: true } : {}),
+    ...(value.mergeAnonymous === true && mergedFromOwnerId ? { mergedFromOwnerId } : {}),
     syncedAt,
   };
 }
@@ -153,10 +161,11 @@ export function saveSyncState(state: SyncState): void {
 /** Record the server's timestamp for a kind that is now in step with it */
 export function markSynced(kind: SyncKind, updatedAt: number): void {
   const state = loadSyncState();
-  const { mergeAnonymous, ...rest } = state;
+  const { mergeAnonymous, mergedFromOwnerId, ...rest } = state;
   saveSyncState({
     ...rest,
     ...(kind !== 'profiles' && mergeAnonymous ? { mergeAnonymous } : {}),
+    ...(kind !== 'profiles' && mergeAnonymous && mergedFromOwnerId ? { mergedFromOwnerId } : {}),
     syncedAt: { ...state.syncedAt, [kind]: updatedAt },
   });
 }
@@ -188,10 +197,12 @@ export async function signInWithGoogle(
     }
     const previous = loadSyncState();
     const wasAnonymous = !previous.ownerId || previous.ownerId.startsWith(`${OWNER_KIND}:`);
+    const mergedFromOwnerId = previous.ownerId?.startsWith(`${OWNER_KIND}:`) ? previous.ownerId : undefined;
     saveSyncState({
       ownerId: issued,
       user,
       ...(wasAnonymous ? { mergeAnonymous: true } : {}),
+      ...(wasAnonymous && mergedFromOwnerId ? { mergedFromOwnerId } : {}),
       syncedAt: noSync(),
     });
     notifySyncListeners();
@@ -264,6 +275,7 @@ export async function pushRemote(
   data: unknown,
   keepalive = false,
   expectedUpdatedAt?: number,
+  mergedFromOwnerId?: string,
 ): Promise<PushResult> {
   try {
     const response = await fetch(SYNC_API[kind], {
@@ -272,6 +284,7 @@ export async function pushRemote(
         ...ownerHeaders(ownerId),
         'Content-Type': 'application/json',
         ...(expectedUpdatedAt !== undefined ? { 'X-Expected-Updated-At': String(expectedUpdatedAt) } : {}),
+        ...(mergedFromOwnerId ? { 'X-Merged-From-Owner': mergedFromOwnerId } : {}),
       },
       body: JSON.stringify({ [kind]: data }),
       keepalive,

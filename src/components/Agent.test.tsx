@@ -151,4 +151,60 @@ describe('dealer autoplay', () => {
     act(() => vi.advanceTimersByTime(BOT_ACTION_DELAY_MS));
     expect(gameDispatch).toHaveBeenCalledWith({ type: GameAction.Split, playerKey: 'shevek', handIndex: 1 });
   });
+
+  it('dispatches Surrender when the strategy chooses surrender (#221)', () => {
+    const gameState = createGameState();
+    gameState.gameStatus = GameStatus.InProgress;
+    const gameDispatch = vi.fn<(action: GameReducerAction) => void>();
+    render(
+      <GameContext.Provider value={gameState}>
+        <GameDispatchContext.Provider value={gameDispatch}>
+          <Agent
+            hasControl
+            gameStatus={gameState.gameStatus}
+            handValue={{ aceAsEleven: 16, aceAsOne: 16, highest: 16 }}
+            cardCount={2}
+            playerKey="shevek"
+            decide={() => 'surrender'}
+            delayMs={BOT_ACTION_DELAY_MS}
+          />
+        </GameDispatchContext.Provider>
+      </GameContext.Provider>,
+    );
+
+    act(() => vi.advanceTimersByTime(BOT_ACTION_DELAY_MS));
+    expect(gameDispatch).toHaveBeenCalledWith({ type: GameAction.Surrender, playerKey: 'shevek' });
+  });
+
+  it('reschedules after a split when handCount increases even if hand 0 keeps the same total and card count (#221)', () => {
+    const gameState = createGameState();
+    gameState.gameStatus = GameStatus.InProgress;
+    const gameDispatch = vi.fn<(action: GameReducerAction) => void>();
+    const makeTree = (handCount: number, move: 'split' | 'stay') => (
+      <GameContext.Provider value={gameState}>
+        <GameDispatchContext.Provider value={gameDispatch}>
+          <Agent
+            hasControl
+            gameStatus={gameState.gameStatus}
+            handValue={{ aceAsEleven: 16, aceAsOne: 16, highest: 16 }}
+            cardCount={2}
+            handCount={handCount}
+            handIndex={0}
+            playerKey="shevek"
+            decide={() => move}
+            delayMs={BOT_ACTION_DELAY_MS}
+          />
+        </GameDispatchContext.Provider>
+      </GameContext.Provider>
+    );
+
+    const { rerender } = render(makeTree(1, 'split'));
+    act(() => vi.advanceTimersByTime(BOT_ACTION_DELAY_MS));
+    expect(gameDispatch).toHaveBeenCalledWith({ type: GameAction.Split, playerKey: 'shevek' });
+
+    // After splitting 8-8, hand 0 draws another 8 (still total 16, cardCount 2, handIndex 0)
+    rerender(makeTree(2, 'stay'));
+    act(() => vi.advanceTimersByTime(BOT_ACTION_DELAY_MS));
+    expect(gameDispatch).toHaveBeenCalledWith({ type: GameAction.Stay, playerKey: 'shevek' });
+  });
 });

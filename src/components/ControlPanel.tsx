@@ -191,10 +191,13 @@ export const ControlPanel: React.FC<IControlPanelProps> = (props) => {
     if (hidden || npcFlag) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+      if (isWaiting || isInsurancePending || gameState.isInsuranceOpen) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) return;
       const target = event.target;
       if (target instanceof HTMLElement && (
         target.isContentEditable
         || target.matches('input, textarea, select, [role="textbox"]')
+        || target.closest('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')
         || (event.key === 'Enter' && target.closest('button, [role="button"]'))
       )) return;
 

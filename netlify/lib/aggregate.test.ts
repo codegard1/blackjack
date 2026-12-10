@@ -90,6 +90,8 @@ describe('toTally and isPlausible', () => {
     expect(toTally({ numberOfGamesPlayed: 2, numberOfTimesBlackjack: 3 })).toBeUndefined();
     expect(toTally({ numberOfGamesPlayed: 2, netResult: -1e9 })).toBeUndefined();
     expect(isPlausible(tally(0))).toBe(true);
+    // Dealer parlay tallies (e.g. 6 all-in hands from $1,000 -> $63,000 net) are plausible when skipNetBound is set
+    expect(isPlausible(tally(6, 0, 6, -63_000), { skipNetBound: true })).toBe(true);
   });
 });
 
