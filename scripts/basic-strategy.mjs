@@ -78,7 +78,6 @@ const add = (total, soft, c) => {
 
 const hsCache = new Map();
 function hitEV(total, soft, deck, up) {
-  const n = size(deck);
   let ev = 0;
   for (let c = 1; c <= 10; c++) {
     if (!deck[c]) continue;
@@ -101,7 +100,6 @@ function hitStandEV(total, soft, deck, up) {
   return ev;
 }
 function doubleEV(total, soft, deck, up) {
-  const n = size(deck);
   let ev = 0;
   for (let c = 1; c <= 10; c++) {
     if (!deck[c]) continue;
@@ -115,7 +113,6 @@ function doubleEV(total, soft, deck, up) {
   return ev;
 }
 function splitEV(rank, deck, up) {
-  const n = size(deck);
   let ev = 0;
   for (let c = 1; c <= 10; c++) {
     if (!deck[c]) continue;

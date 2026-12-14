@@ -5,9 +5,9 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'node_modules', '.netlify'] },
+  { ignores: ['dist', 'coverage', 'node_modules', '.netlify', 'build'] },
   {
-    files: ['src/**/*.{ts,tsx}', 'netlify/**/*.ts'],
+    files: ['src/**/*.{ts,tsx}', 'netlify/**/*.ts', 'vite.config.ts', 'manifest.test.ts'],
     extends: [
       js.configs.recommended,
       ...tseslint.configs.recommendedTypeChecked,
@@ -35,6 +35,13 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-return': 'off',
       '@typescript-eslint/no-floating-promises': 'off',
       '@typescript-eslint/unbound-method': 'off',
+    },
+  },
+  {
+    files: ['eslint.config.js', 'scripts/*.mjs'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      globals: { ...globals.node },
     },
   },
 );
