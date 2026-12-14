@@ -9,8 +9,7 @@ import handler, { config } from '../functions/settings';
 const findOne = vi.fn();
 const updateOne = vi.fn();
 const createIndex = vi.fn();
-const updateMany = vi.fn();
-const getDb = vi.fn(() => ({ collection: () => ({ findOne, updateOne, updateMany, createIndex, dbName: 'blackjack', collectionName: 'settings' }) }));
+const getDb = vi.fn(() => ({ collection: () => ({ findOne, updateOne, createIndex, dbName: 'blackjack', collectionName: 'settings' }) }));
 
 vi.mock('../lib/mongo', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/mongo')>(),
@@ -34,7 +33,6 @@ const call = (method: string, ownerId = OWNER, body?: unknown) => handler(
 beforeEach(() => {
   vi.stubEnv('OWNER_ID_SECRET', SECRET);
   createIndex.mockResolvedValue('expire-stale');
-  updateMany.mockResolvedValue({ acknowledged: true });
 });
 
 afterEach(() => {

@@ -10,6 +10,17 @@ afterEach(() => {
   resetClient();
 });
 
+describe('CLIENT_OPTIONS', () => {
+  it('uses a small serverless pool with idle and socket timeouts', () => {
+    expect(CLIENT_OPTIONS).toMatchObject({
+      maxPoolSize: 2,
+      maxIdleTimeMS: 60_000,
+      socketTimeoutMS: 30_000,
+      serverSelectionTimeoutMS: 5000,
+    });
+  });
+});
+
 describe('readConfig', () => {
   it('names the missing variable', () => {
     expect(() => readConfig({})).toThrow(new ConfigError('MONGODB_URI is not set'));
