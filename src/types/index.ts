@@ -8,8 +8,6 @@ export * from './PlayerKey';
 export * from './PlayerStats';
 export * from './PlayingCardKey';
 export * from './SettingState';
-export * from './SuitCollection';
-export * from './SuitKey';
 export * from './SuitName';
 export * from './Announcement';
 export * from './PlayerProfile';

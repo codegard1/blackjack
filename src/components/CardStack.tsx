@@ -1,8 +1,7 @@
 // React
 import React from 'react';
 
-import { Button, Text } from '@fluentui/react-components';
-import { ChevronDown16Regular, ChevronUp16Regular } from '@fluentui/react-icons';
+import { Text } from '@fluentui/react-components';
 
 /* custom stuff */
 import { CardContainer } from '.';
@@ -26,7 +25,6 @@ const CardStackView: React.FC<ICardStackViewProps> = ({
   hidden,
   isSelectable,
   player,
-  title,
   variant = 'seat',
   gameStatus = GameStatus.Init,
 }) => {
@@ -37,10 +35,6 @@ const CardStackView: React.FC<ICardStackViewProps> = ({
   // only the dealer's first card, the hole card, is dealt face down; players' cards are face up
   const hasHoleCard = isDealer(player);
   const isHoleHidden = isHoleCardHidden(player, settings.isDealerHandVisible, gameStatus);
-
-  // State
-  const [isDeckVisible, setVisible] = React.useState<boolean>(true);
-  const _toggleDeck = () => setVisible(!isDeckVisible);
 
   // Computed values
   const handValues = handValue(cards);
@@ -59,9 +53,6 @@ const CardStackView: React.FC<ICardStackViewProps> = ({
     />
   );
 
-  /* Deck Title */
-  const deckTitleString = `${title} (${cards.length})`;
-
   /* Hand Value (if it's a player deck) */
   const handValueString = (handValues.aceAsEleven === handValues.aceAsOne) ?
     `Hand Value: ${handValues.highest}` :
@@ -70,25 +61,13 @@ const CardStackView: React.FC<ICardStackViewProps> = ({
   const showHandValue = settings.isHandValueVisible && !hasHoleCard;
 
   return hidden ? null : (
-    <section aria-label={player ? `${player.title}'s hand` : undefined} style={{ alignItems: player ? 'center' : undefined, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: '100%', width: player && !isMini ? '100%' : undefined }}>
-      {!player && <Button
-        appearance="transparent"
-        icon={isDeckVisible ? <ChevronUp16Regular /> : <ChevronDown16Regular />}
-        onClick={_toggleDeck}
-        aria-expanded={isDeckVisible}
-      >
-        {deckTitleString}
-      </Button>}
+    <section aria-label={`${player.title}'s hand`} style={{ alignItems: 'center', display: 'flex', flexDirection: 'column', gap: 8, maxWidth: '100%', width: !isMini ? '100%' : undefined }}>
       {!isMini && canRevealTotal && (
         showHandValue
           ? <Text size={400}>{handValueString}</Text>
           : <span className="visually-hidden">{handValueString}</span>
       )}
-      {(player || isDeckVisible) && (
-        player
-          ? <div className={isMini ? 'card-row is-mini' : 'card-row'} style={{ '--card-count': Math.max(cards.length, 1) } as React.CSSProperties}>{cardElements}</div>
-          : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>{cardElements}</div>
-      )}
+      <div className={isMini ? 'card-row is-mini' : 'card-row'} style={{ '--card-count': Math.max(cards.length, 1) } as React.CSSProperties}>{cardElements}</div>
     </section>
   );
 };

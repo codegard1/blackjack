@@ -294,8 +294,16 @@ describe('persistence', () => {
     expect(restored?.gameStatus).toBe(dealt.gameStatus);
     expect(restored?.playerStore.players.chris.bank).toBe(dealt.playerStore.players.chris.bank);
     expect(restored?.deck.playerHands.chris.cards).toEqual(dealt.deck.playerHands.chris.cards);
-    expect(restored?.isSpinnerVisible).toBe(false);
     expect(restored && gameSnapshot(restored)).toEqual(snapshot);
+
+    const legacySnapshot = {
+      ...JSON.parse(JSON.stringify(snapshot)),
+      deck: { ...snapshot.deck, drawnKeys: ['Spade_14'], selectedKeys: ['Club_2'] },
+      game: { ...snapshot.game, winner: 'chris', loser: 'dealer' },
+    };
+    const restoredLegacy = restoreGameState(legacySnapshot);
+    expect(restoredLegacy?.deck.cardKeys).toEqual(snapshot.deck.cardKeys);
+    expect(restoredLegacy && gameSnapshot(restoredLegacy)).toEqual(snapshot);
 
     expect(restoreGameState(undefined)).toBeUndefined();
     expect(restoreGameState({ ...snapshot, deck: { cardKeys: [] } })).toBeUndefined();

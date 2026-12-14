@@ -16,7 +16,7 @@ describe('CardStack', () => {
       <GameContext.Provider value={state}>
         <GameDispatchContext.Provider value={vi.fn()}>
           <SettingContext.Provider value={{ ...settingDefaults, isHandValueVisible: false }}>
-            <CardStack cards={[...cards]} hidden={false} isSelectable player={player} title={player.title} />
+            <CardStack cards={[...cards]} hidden={false} isSelectable player={player} />
           </SettingContext.Provider>
         </GameDispatchContext.Provider>
       </GameContext.Provider>,
@@ -36,7 +36,7 @@ describe('CardStack', () => {
 
     const MemoStack = React.memo(() => (
       <React.Profiler id="stack" onRender={onRender}>
-        <CardStack cards={cards} hidden={false} isSelectable={false} player={player} title={player.title} />
+        <CardStack cards={cards} hidden={false} isSelectable={false} player={player} />
       </React.Profiler>
     ));
 
@@ -71,7 +71,7 @@ describe('CardStack', () => {
 
     const Probe: React.FC<{ seat: typeof player; onRender: () => void }> = React.memo(({ seat, onRender }) => (
       <React.Profiler id={seat.key} onRender={onRender}>
-        <CardStack cards={cards} hidden={false} isSelectable={false} player={seat} title={seat.title} />
+        <CardStack cards={cards} hidden={false} isSelectable={false} player={seat} />
       </React.Profiler>
     ));
 

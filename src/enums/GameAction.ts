@@ -10,13 +10,10 @@ export enum GameAction {
   NewRound = 'NewRound',
   ResetGame = 'ResetGame',
   RestoreGame = 'RestoreGame',
-  Select = 'Select',
   SitOut = 'SitOut',
   Split = 'Split',
   SetRoster = 'SetRoster',
-  SetSpinnerVisible = 'SetSpinnerVisible',
   Shuffle = 'Shuffle',
   Stay = 'Stay',
   Surrender = 'Surrender',
-  Unselect = 'Unselect',
 }

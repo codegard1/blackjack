@@ -242,7 +242,6 @@ export const PlayerContainer: React.FC<IPlayerContainerProps> = React.memo((prop
                     hidden={hand.cards.length === 0}
                     isSelectable
                     player={player}
-                    title={player.title}
                   />
                   {hand.result && <Text size={200}>{hand.isBusted ? 'Busted' : hand.result === 'blackjack' ? 'Blackjack' : hand.result}</Text>}
                 </div>

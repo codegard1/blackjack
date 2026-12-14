@@ -61,8 +61,6 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 function isDeckState(value: unknown): value is DeckState {
   return isObject(value)
     && Array.isArray(value.cardKeys)
-    && Array.isArray(value.drawnKeys)
-    && Array.isArray(value.selectedKeys)
     && isObject(value.playerHands);
 }
 
@@ -110,14 +108,12 @@ export function gameSnapshot(state: GameState, { maxActivity }: { maxActivity?: 
       ...(state.isInsuranceOpen ? { isInsuranceOpen: true } : {}),
       gameStatus: state.gameStatus,
       gameStatusFlag: state.gameStatusFlag,
-      loser: state.loser,
       minimumBet: state.minimumBet,
       pot: state.pot,
       round: state.round,
       ...(state.session ? { session: cloneSessionSummary(state.session) } : {}),
       tableRules: tableRulesFrom(state.tableRules),
       turnCount: state.turnCount,
-      winner: state.winner,
     },
   };
 }

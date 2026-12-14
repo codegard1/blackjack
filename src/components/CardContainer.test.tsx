@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { parseCard } from '../functions/cards';
 import { GameDispatchContext, SettingContext, settingDefaults } from '../context';
-import { GameAction } from '../enums';
 import { CardStyle, PlayingCardKey, SettingsState } from '../types';
 import { CardContainer } from './CardContainer';
 import { CARD_FLIP_MS } from './useCardFlip';
@@ -123,7 +122,7 @@ describe('CardContainer', () => {
     });
   });
 
-  it('toggles selection and dispatches when selectable', () => {
+  it('toggles local selection state without dispatching when selectable', () => {
     const dispatch = vi.fn();
     const card = renderCard('Heart_9', { isSelectable: true }, {}, dispatch);
     expect(card).toHaveClass('is-selectable');
@@ -131,9 +130,9 @@ describe('CardContainer', () => {
     fireEvent.click(card);
     expect(card).toHaveAttribute('aria-pressed', 'true');
     expect(card).toHaveClass('is-selected');
-    expect(dispatch).toHaveBeenCalledWith({ type: GameAction.Select, cardKey: 'Heart_9' });
     fireEvent.click(card);
-    expect(dispatch).toHaveBeenLastCalledWith({ type: GameAction.Unselect, cardKey: 'Heart_9' });
+    expect(card).toHaveAttribute('aria-pressed', 'false');
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('is inert when not selectable', () => {

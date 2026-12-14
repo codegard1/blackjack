@@ -7,7 +7,6 @@ import { PlayerStats } from '../types';
 import {
   activePlayerKeys,
   addPlayer,
-  advancePlayer,
   allPlayers,
   antePlayer,
   betPlayer,
@@ -180,19 +179,8 @@ describe('playerStore', () => {
     expect(sameCurrent).toBe(store);
 
     store = deepFreeze(setCurrentPlayer(store, 'chris'));
-    store = deepFreeze(advancePlayer(store));
-    expect(store.currentPlayerKey).toBe('ogion');
-    expect(getPlayer(store, 'ogion')?.turn).toBe(true);
-
-    store = deepFreeze(advancePlayer(store));
-    expect(store.currentPlayerKey).toBe('dealer');
-
-    store = deepFreeze(advancePlayer(store));
     expect(store.currentPlayerKey).toBe('chris');
-    expect(getPlayer(store, 'chris')?.turn).toBe(true);
-
-    const empty = deepFreeze(createPlayerStore());
-    expect(advancePlayer(empty)).toBe(empty);
+    expect(currentPlayer(store)?.key).toBe('chris');
   });
 
   it('supports updatePlayer with structural sharing and no-op identity return', () => {

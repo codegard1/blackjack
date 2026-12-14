@@ -1,6 +1,6 @@
 import { IPlayerOptions } from "./IPlayerOpts";
 import { GameAction } from "../enums";
-import { BotAccountState, PlayerKey, PlayingCardKey, TableRules, WorkTaskId } from "../types";
+import { BotAccountState, PlayerKey, TableRules, WorkTaskId } from "../types";
 
 /** What every action may carry; `stampAction` adds both where actions are dispatched */
 type ActionStamp = {
@@ -41,17 +41,14 @@ type ActionPayloads = {
   [GameAction.ResetGame]: { clearActivityLog?: boolean };
   /** Resume a saved game; a snapshot that is not valid leaves the game as it is */
   [GameAction.RestoreGame]: { snapshot: unknown };
-  [GameAction.Select]: { cardKey: PlayingCardKey };
   /** Toggle or set sitting out status for a player (defaults to the human player) */
   [GameAction.SitOut]: { playerKey?: PlayerKey; isSittingOut?: boolean };
   /** Change who sits at the table, in seating order; ignored while a hand is in play */
   [GameAction.SetRoster]: { players: IPlayerOptions[]; botAccounts?: Record<string, BotAccountState> };
-  [GameAction.SetSpinnerVisible]: object;
   [GameAction.Shuffle]: object;
   [GameAction.Split]: SeatMove;
   [GameAction.Stay]: SeatMove;
   [GameAction.Surrender]: SeatMove;
-  [GameAction.Unselect]: { cardKey: PlayingCardKey };
 };
 
 /**

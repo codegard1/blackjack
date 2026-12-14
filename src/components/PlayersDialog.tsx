@@ -166,7 +166,7 @@ const PlayersDialogContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
   // the computer characters in seating order, then the dealer
   const characters = CHARACTERS.flatMap((character) => profiles.profiles.filter((profile) => profile.id === character.id));
   // changes made while a hand is being played wait until it ends
-  const isHandInPlay = gameState.gameStatus === GameStatus.InProgress || gameState.gameStatus === GameStatus.NextTurn;
+  const isHandInPlay = gameState.gameStatus === GameStatus.InProgress;
   const profileBotAccounts = botAccountsFor(profiles);
   const activeBotAccounts = gameState.gameStatus === GameStatus.Init ? profileBotAccounts : gameState.botAccounts;
 

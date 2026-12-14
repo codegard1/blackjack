@@ -254,7 +254,6 @@ describe('game behavior baseline', () => {
     });
 
     expect(state.deck.playerHands.chris.cards).toEqual(['Heart_9', 'Club_2']);
-    expect(state.deck.drawnKeys).toEqual(['Heart_9', 'Club_2']);
     expect(state.deck.cardKeys).toEqual(['Diamond_5']);
     expect(state.deck.playerHands.chris.handValue).toEqual({
       aceAsEleven: 11,
@@ -1147,14 +1146,6 @@ describe('leaving the previous state alone', () => {
     expect(state.deck).toBe(beforeWork.deck);
     expect(state.botAccounts.shevek).toBe(beforeWork.botAccounts.shevek);
 
-    const beforeSpinner = state;
-    state = step(state, { type: GameAction.SetSpinnerVisible });
-    expect(state.deck).toBe(beforeSpinner.deck);
-    expect(state.playerStore).toBe(beforeSpinner.playerStore);
-    expect(state.botAccounts).toBe(beforeSpinner.botAccounts);
-    expect(state.activityLog).toBe(beforeSpinner.activityLog);
-    expect(state.tableRules).toBe(beforeSpinner.tableRules);
-
     const beforeSitOut = state;
     state = step(state, { type: GameAction.SitOut, playerKey: 'chris', isSittingOut: true });
     expect(state.deck).toBe(beforeSitOut.deck);
@@ -1169,16 +1160,6 @@ describe('leaving the previous state alone', () => {
     expect(state.deck).not.toBe(beforeDeckOnly.deck);
     expect(state.playerStore).toBe(beforeDeckOnly.playerStore);
     expect(state.botAccounts).toBe(beforeDeckOnly.botAccounts);
-    const beforeSelect = state;
-    state = step(state, { type: GameAction.Select, cardKey: 'Spade_8' });
-    expect(state.playerStore).toBe(beforeSelect.playerStore);
-    expect(state.botAccounts).toBe(beforeSelect.botAccounts);
-    expect(state.activityLog).toBe(beforeSelect.activityLog);
-    const beforeUnselect = state;
-    state = step(state, { type: GameAction.Unselect, cardKey: 'Spade_8' });
-    expect(state.playerStore).toBe(beforeUnselect.playerStore);
-    expect(state.botAccounts).toBe(beforeUnselect.botAccounts);
-    expect(state.activityLog).toBe(beforeUnselect.activityLog);
     state = step(state, { type: GameAction.RestoreGame, snapshot: JSON.parse(JSON.stringify(gameSnapshot(state))) });
     state = step(state, { type: GameAction.ResetGame });
     expect(state.gameStatus).toBe(GameStatus.Init);

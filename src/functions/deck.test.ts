@@ -15,12 +15,10 @@ import {
   getPlayerHands,
   refillDeckCards,
   restoreDeckState,
-  selectCard,
   shuffleDeck,
   shuffleKeys,
   splitPlayerHand,
   syncDeckHands,
-  unselectCard,
   updateHand,
   updateHandValue,
 } from './deck';
@@ -40,8 +38,6 @@ describe('deck', () => {
     const single = createDeck();
     expect(single.cardKeys).toHaveLength(52);
     expect([...single.cardKeys].sort()).toEqual([...buildCardKeys()].sort());
-    expect(single.drawnKeys).toEqual([]);
-    expect(single.selectedKeys).toEqual([]);
     expect(single.playerHands).toEqual({});
 
     const twoDecks = createDeck(2);
@@ -64,8 +60,6 @@ describe('deck', () => {
   it('restores a saved state with defensive copies including splitHands', () => {
     const saved: DeckState = deepFreeze({
       cardKeys: ['Club_2', 'Heart_9'],
-      drawnKeys: ['Spade_14'],
-      selectedKeys: ['Spade_14'],
       playerHands: {
         chris: {
           cards: ['Spade_14', 'Club_10'],
@@ -82,8 +76,6 @@ describe('deck', () => {
     const restored = restoreDeckState(saved);
     expect(restored).toEqual(saved);
     expect(restored.cardKeys).not.toBe(saved.cardKeys);
-    expect(restored.drawnKeys).not.toBe(saved.drawnKeys);
-    expect(restored.selectedKeys).not.toBe(saved.selectedKeys);
     expect(restored.playerHands.chris).not.toBe(saved.playerHands.chris);
     expect(restored.playerHands.chris.cards).not.toBe(saved.playerHands.chris.cards);
     expect(restored.playerHands.chris.handValue).not.toBe(saved.playerHands.chris.handValue);
@@ -93,8 +85,6 @@ describe('deck', () => {
   it('draws from the top, bottom, or at random without mutating input state', () => {
     let deck = deepFreeze<DeckState>({
       cardKeys: ['Club_2', 'Club_3', 'Club_4', 'Club_5', 'Club_6'],
-      drawnKeys: [],
-      selectedKeys: [],
       playerHands: {},
     });
 
@@ -107,19 +97,15 @@ describe('deck', () => {
     expect(bottomDraw.drawn).toEqual(['Club_2']);
     deck = deepFreeze(bottomDraw.deck);
     expect(deck.cardKeys).toEqual(['Club_3', 'Club_4']);
-    expect(deck.drawnKeys).toEqual(['Club_6', 'Club_5', 'Club_2']);
 
     // multi-card random draw removes exactly `count` cards cleanly
     const randomDeck = deepFreeze<DeckState>({
       cardKeys: ['Club_2', 'Club_3', 'Club_4', 'Club_5'],
-      drawnKeys: [],
-      selectedKeys: [],
       playerHands: {},
     });
     const randomTwo = drawCards(randomDeck, 2, 'random', () => 0);
     expect(randomTwo.drawn).toEqual(['Club_2', 'Club_3']);
     expect(randomTwo.deck.cardKeys).toEqual(['Club_4', 'Club_5']);
-    expect(randomTwo.deck.drawnKeys).toEqual(['Club_2', 'Club_3']);
 
     // fewer than one draws one; empty deck returns original reference and []
     const zeroDraw = drawCards(deck, 0, 'top');
@@ -138,8 +124,6 @@ describe('deck', () => {
   it('deals to named seats, creating missing hands and updating totals', () => {
     const deck = deepFreeze<DeckState>({
       cardKeys: ['Heart_7', 'Club_10', 'Diamond_14', 'Spade_13'],
-      drawnKeys: [],
-      selectedKeys: [],
       playerHands: { chris: emptyHand() },
     });
 
@@ -155,8 +139,6 @@ describe('deck', () => {
     const split = { cards: ['Club_8', 'Heart_3'], handValue: emptyHand().handValue };
     const deck = deepFreeze<DeckState>({
       cardKeys: ['Heart_5'],
-      drawnKeys: [],
-      selectedKeys: [],
       playerHands: {
         chris: { cards: ['Spade_8', 'Heart_10'], handValue: emptyHand().handValue, splitHands: [split] },
       },
@@ -191,8 +173,6 @@ describe('deck', () => {
     // split normal pair
     const pairDeck = deepFreeze<DeckState>({
       cardKeys: [],
-      drawnKeys: [],
-      selectedKeys: [],
       playerHands: {
         chris: { cards: ['Club_8', 'Heart_8'], handValue: { aceAsEleven: 16, aceAsOne: 16, highest: 16 } },
       },
@@ -207,8 +187,6 @@ describe('deck', () => {
     // split aces
     const acesDeck = deepFreeze<DeckState>({
       cardKeys: [],
-      drawnKeys: [],
-      selectedKeys: [],
       playerHands: {
         chris: { cards: ['Club_14', 'Heart_14'], handValue: { aceAsEleven: 12, aceAsOne: 2, highest: 12 } },
       },
@@ -242,25 +220,9 @@ describe('deck', () => {
     expect(synced.playerHands.shevek.cards).toEqual([]);
   });
 
-  it('selects and unselects cards without duplicates or unnecessary clones', () => {
-    const deck = deepFreeze(createDeck(1, () => 0.1));
-    const s1 = deepFreeze(selectCard(deck, 'Spade_8'));
-    expect(s1.selectedKeys).toEqual(['Spade_8']);
-    expect(selectCard(s1, 'Spade_8')).toBe(s1);
-
-    const s2 = deepFreeze(selectCard(s1, 'Club_2'));
-    expect(s2.selectedKeys).toEqual(['Spade_8', 'Club_2']);
-
-    const u1 = deepFreeze(unselectCard(s2, 'Club_2'));
-    expect(u1.selectedKeys).toEqual(['Spade_8']);
-    expect(unselectCard(u1, 'Club_2')).toBe(u1);
-  });
-
   it('shuffles and refills shoes while excluding cards held in primary and split hands', () => {
     const empty = deepFreeze<DeckState>({
       cardKeys: [],
-      drawnKeys: ['Club_2'],
-      selectedKeys: [],
       playerHands: {},
     });
     const rebuilt = shuffleDeck(empty, 2, () => 0.25);
@@ -268,8 +230,6 @@ describe('deck', () => {
 
     const custom = deepFreeze<DeckState>({
       cardKeys: ['Club_2', 'Club_3', 'Club_4'],
-      drawnKeys: [],
-      selectedKeys: [],
       playerHands: {},
     });
     const shuffled = shuffleDeck(custom, 1, () => 0);
@@ -278,8 +238,6 @@ describe('deck', () => {
 
     const splitHeld = deepFreeze<DeckState>({
       cardKeys: [],
-      drawnKeys: [],
-      selectedKeys: [],
       playerHands: {
         chris: {
           cards: ['Diamond_8', 'Spade_10'],
