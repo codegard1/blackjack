@@ -2,8 +2,8 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreName } from '../enums';
 import { CommunityStats, emptyTally, PlayerStats, Tally } from '../types';
-import { characterRecord, emptyCommunity, getCommunity, refreshCommunity, resetCommunity, roundsElsewhere, toCommunity, useCommunitySync, withCommunity } from './community';
-import { historyRounds } from './history';
+import { emptyCommunity, getCommunity, refreshCommunity, resetCommunity, toCommunity, useCommunitySync, withCommunity } from './community';
+import { characterRecord, historyRounds, roundsElsewhere } from './history';
 import { emptyStats } from './profiles';
 import { signOutGoogle } from './remote';
 

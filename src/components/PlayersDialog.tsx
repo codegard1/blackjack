@@ -35,7 +35,8 @@ import { BOTS, CHARACTERS, MAX_OPPONENTS, getCharacter, isBotId } from '../chara
 import { useGameContext, useProfileContext } from '../context';
 import { GameAction, GameStatus } from '../enums';
 import { formatCount, formatNet } from '../functions/format';
-import { characterRecord, useCommunityStats } from '../functions/community';
+import { useCommunityStats } from '../functions/community';
+import { characterRecord } from '../functions/history';
 import { DEALER_PROFILE_ID, botAccountsFor, humanProfiles, summarizeStats, validateProfileName } from '../functions/profiles';
 import { WORK_TASKS, chooseTask, describeCharacterWork, returnThreshold } from '../functions/work';
 import { IPlayersDialogProps } from '../interfaces/IPlayersDialogProps';

@@ -1,7 +1,6 @@
 import React from 'react';
 import { StoreName } from '../enums';
 import { CommunityStats, emptyTally, PlayerStats, Tally, TALLY_KEYS } from '../types';
-import { historyRounds, withHistory } from './history';
 import { ensureOwnerId, forgetOwnerId, ownerHeaders, subscribeSyncState } from './remote';
 
 /** Where the summed character stats are read (see netlify/functions/npc-stats.ts) */
@@ -138,15 +137,4 @@ export function withCommunity(id: string, stats: PlayerStats, community: Communi
   const lost = combined.numberOfGamesLost;
   combined.winLossRatio = (won > 0 ? won : 1) / (lost > 0 ? lost : 1);
   return combined;
-}
-
-/** A character's full record: simulated history, every table's play, and this table's newest hands */
-export function characterRecord(id: string, stats: PlayerStats, community: CommunityStats): PlayerStats {
-  return withHistory(id, withCommunity(id, stats, community));
-}
-
-/** Hands in a character's record that were not played at this table */
-export function roundsElsewhere(id: string, stats: PlayerStats, community: CommunityStats): number {
-  const total = withCommunity(id, stats, community).numberOfGamesPlayed + historyRounds(id);
-  return Math.max(0, total - (stats.numberOfGamesPlayed ?? 0));
 }
