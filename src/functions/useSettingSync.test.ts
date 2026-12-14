@@ -78,7 +78,7 @@ describe('useSettingSync', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
 
     vi.useFakeTimers();
-    act(() => result.current.dispatch({ key: 'isOptionsPanelVisible', value: true }));
+    act(() => result.current.dispatch({ key: 'reset', keys: [] }));
     await act(async () => { await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS); });
     expect(fetch).toHaveBeenCalledTimes(2);
 

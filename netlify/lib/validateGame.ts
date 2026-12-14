@@ -53,7 +53,13 @@ function isHand(value: unknown, depth = 0): value is PlayerHand {
 }
 
 function isDeckState(value: unknown): value is DeckState {
-  if (!isObject(value) || !isCardKeys(value.cardKeys) || !isCardKeys(value.drawnKeys) || !isCardKeys(value.selectedKeys) || !isObject(value.playerHands)) {
+  if (
+    !isObject(value)
+    || !isCardKeys(value.cardKeys)
+    || !optional(value.drawnKeys, isCardKeys)
+    || !optional(value.selectedKeys, isCardKeys)
+    || !isObject(value.playerHands)
+  ) {
     return false;
   }
   const entries = Object.entries(value.playerHands);
@@ -144,12 +150,12 @@ function pick<T extends object>(source: T, fields: (keyof T)[]): T {
 const HAND_FIELDS: (keyof PlayerHand)[] = ['cards', 'handValue', 'stake', 'insuranceBet', 'net', 'result', 'isBusted', 'isStaying', 'isBlackjack', 'isSplit', 'isSplitAces', 'isSurrendered'];
 const PLAYER_FIELDS: (keyof IPlayer)[] = [
   'key', 'title', 'isNPC', 'id', 'bank', 'disabled', 'role', 'stats', 'isFinished', 'isSelected', 'isBusted', 'isBlackjack',
-  'isStaying', 'isSittingOut', 'awayTask', 'isReadyToReturn', 'lastAction', 'lastAnte', 'lastBet', 'lossStreak', 'net', 'result', 'status', 'totalBet', 'turn',
+  'isStaying', 'isSittingOut', 'awayTask', 'isReadyToReturn', 'lastAction', 'lastAnte', 'lastBet', 'lossStreak', 'net', 'result', 'totalBet', 'turn',
 ];
 const ENTRY_FIELDS: (keyof ActivityLogEntry)[] = ['id', 'sessionId', 'round', 'event', 'timestamp', 'name', 'description', 'amount'];
 const GAME_FIELDS: (keyof SavedGame)[] = [
   'version', 'activityLog', 'activeHandIndex', 'controllingPlayer', 'dealerHasControl', 'isInsuranceOpen', 'gameStatus', 'gameStatusFlag',
-  'loser', 'minimumBet', 'pot', 'round', 'turnCount', 'winner',
+  'minimumBet', 'pot', 'round', 'turnCount',
 ];
 
 const copyHand = (hand: PlayerHand): PlayerHand => ({
@@ -164,8 +170,6 @@ function pickGameSnapshot({ deck, players, game }: SavedGameSnapshot): SavedGame
   return {
     deck: {
       cardKeys: [...deck.cardKeys],
-      drawnKeys: [...deck.drawnKeys],
-      selectedKeys: [...deck.selectedKeys],
       playerHands: Object.fromEntries(Object.entries(deck.playerHands).map(([key, hand]) => [key, copyHand(hand)])),
     },
     players: {

@@ -161,7 +161,7 @@ const TableToast: React.FC<{ toast: VisibleToast; age: number; overPot: boolean 
       <div className={styles.lineInner}>
         <div className={mergeClasses(styles.pill, styles[toast.tone], overPot && styles.potPill)}>
           {toast.playerKey && (getCharacter(toast.playerKey) || toast.playerName) && (
-            <CharacterPortrait id={toast.playerKey} name={toast.playerName ?? toast.title} size="sm" decorative className={styles.portrait} />
+            <CharacterPortrait id={toast.playerKey} name={toast.playerName ?? toast.title} size="sm" decorative animated={false} className={styles.portrait} />
           )}
           <span className={styles.text}>
             <span className={styles.title}>{toast.title}</span>

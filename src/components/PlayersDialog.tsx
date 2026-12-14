@@ -44,8 +44,9 @@ import { isWorkTaskId } from '../types';
 import { BalanceChart } from './BalanceChart';
 import { CharacterPortrait } from './CharacterPortrait';
 import { GoogleAccountSection } from './GoogleAccountSection';
+import { LazyBoundary, createLazy } from './LazyBoundary';
 
-const CharacterDialog = React.lazy(() => import('./CharacterCard').then((m) => ({ default: m.CharacterDialog })));
+const CharacterDialog = createLazy(() => import('./CharacterCard').then((m) => ({ default: m.CharacterDialog })));
 
 const useStyles = makeStyles({
   surface: {
@@ -147,13 +148,7 @@ const count = formatCount;
 
 const STAT_HEADINGS = ['Player', 'Hands', 'Won', 'Lost', 'Pushed', 'Win rate', 'Blackjacks', 'Busts', 'Net'];
 
-/**
- * Choose who plays the next game and which computer players join, add player names, and see everyone's statistics
- */
-export const PlayersDialog: React.FC<IPlayersDialogProps> = (props) => {
-
-  // Props
-  const { open, onOpenChange } = props;
+const PlayersDialogContent: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const styles = useStyles();
   const community = useCommunityStats();
 
@@ -166,13 +161,18 @@ export const PlayersDialog: React.FC<IPlayersDialogProps> = (props) => {
   const [error, setError] = React.useState<string>();
 
   const [characterId, setCharacterId] = React.useState<string>();
+  const [isCharacterOpen, setCharacterOpen] = React.useState(false);
+  const openCharacter = (id: string) => {
+    setCharacterId(id);
+    setCharacterOpen(true);
+  };
   const [tab, setTab] = React.useState<'roster' | 'session'>('roster');
 
   const humans = humanProfiles(profiles.profiles);
   // the computer characters in seating order, then the dealer
   const characters = CHARACTERS.flatMap((character) => profiles.profiles.filter((profile) => profile.id === character.id));
   // changes made while a hand is being played wait until it ends
-  const isHandInPlay = gameState.gameStatus === GameStatus.InProgress || gameState.gameStatus === GameStatus.NextTurn;
+  const isHandInPlay = gameState.gameStatus === GameStatus.InProgress;
   const profileBotAccounts = botAccountsFor(profiles);
   const activeBotAccounts = gameState.gameStatus === GameStatus.Init ? profileBotAccounts : gameState.botAccounts;
 
@@ -189,8 +189,7 @@ export const PlayersDialog: React.FC<IPlayersDialogProps> = (props) => {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(_, data) => onOpenChange(data.open)}>
-      <DialogSurface className={styles.surface}>
+    <DialogSurface className={styles.surface}>
         <DialogBody>
           <DialogTitle>Players</DialogTitle>
           <DialogContent className={styles.content}>
@@ -315,7 +314,7 @@ export const PlayersDialog: React.FC<IPlayersDialogProps> = (props) => {
                           />
                           <Text size={200} className={styles.rosterTagline}>&ldquo;{bot.tagline}&rdquo;</Text>
                         </div>
-                        <Button appearance="subtle" size="small" onClick={() => setCharacterId(bot.id)}>{`About ${bot.name}`}</Button>
+                        <Button appearance="subtle" size="small" onClick={() => openCharacter(bot.id)}>{`About ${bot.name}`}</Button>
                       </div>
                       <div className={styles.rosterWork}>
                         <Text size={200} className={styles.rosterStatus}>{statusSummary}</Text>
@@ -399,25 +398,33 @@ export const PlayersDialog: React.FC<IPlayersDialogProps> = (props) => {
 
           </DialogContent>
           <DialogActions>
-            <Button appearance="primary" onClick={() => onOpenChange(false)}>Close</Button>
+            <Button appearance="primary" onClick={onClose}>Close</Button>
           </DialogActions>
         </DialogBody>
         {/* nested inside the surface: a Dialog's own children are read as its trigger and surface */}
         {characterId && (
-          <React.Suspense fallback={null}>
+          <LazyBoundary label="character profile" open={isCharacterOpen} onDismiss={() => setCharacterOpen(false)}>
             <CharacterDialog
               character={getCharacter(characterId)}
               stats={profiles.profiles.find((profile) => profile.id === characterId)?.stats}
               account={activeBotAccounts[characterId] ?? profileBotAccounts[characterId]}
               minimumBet={gameState.minimumBet}
               isSeated={profiles.opponentIds.includes(characterId)}
-              open={!!characterId}
-              onOpenChange={(isOpen) => { if (!isOpen) setCharacterId(undefined); }}
+              open={isCharacterOpen}
+              onOpenChange={setCharacterOpen}
             />
-          </React.Suspense>
+          </LazyBoundary>
         )}
       </DialogSurface>
-    </Dialog>
   );
-}
+};
+
+/**
+ * Choose who plays the next game and which computer players join, add player names, and see everyone's statistics
+ */
+export const PlayersDialog: React.FC<IPlayersDialogProps> = ({ open, onOpenChange }) => (
+  <Dialog open={open} onOpenChange={(_, data) => onOpenChange(data.open)}>
+    {open ? <PlayersDialogContent onClose={() => onOpenChange(false)} /> : <React.Fragment />}
+  </Dialog>
+);
 

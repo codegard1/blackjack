@@ -31,7 +31,7 @@ import {
 
 // Context
 import { CardBackPreview } from "./CardBackPreview";
-import { useGameDispatch, useProfileContext, useSettingContext } from "../context";
+import { useGameDispatch, useProfileDispatch, useSettingContext } from "../context";
 import { GameAction } from "../enums";
 import { signOutGoogle } from "../functions/remote";
 import { brandPresets, cardBackColorList, cardBackPatternList, cardStyleList, cardStylePresets, themeModeList } from "../theme";
@@ -55,18 +55,23 @@ const useStyles = makeStyles({
   },
 });
 
-export const OptionsPanel: React.FC = () => {
+export interface IOptionsPanelProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+const OptionsPanelContent: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const styles = useStyles();
 
   // Context
   const { settings, toggleSetting } = useSettingContext();
   const gameDispatch = useGameDispatch();
-  const { profileDispatch } = useProfileContext();
+  const profileDispatch = useProfileDispatch();
   const [isConfirmClearOpen, setConfirmClearOpen] = React.useState(false);
 
   const closeOptionsPanel = () => {
     setConfirmClearOpen(false);
-    toggleSetting({ key: "isOptionsPanelVisible", value: false });
+    onClose();
   }
 
   /**
@@ -91,15 +96,7 @@ export const OptionsPanel: React.FC = () => {
   const resetAppearance = () => toggleSetting({ key: 'reset', keys: appearanceSettingKeys });
 
   return (
-    <Drawer
-      open={settings.isOptionsPanelVisible}
-      onOpenChange={(_, data) => {
-        if (!data.open) closeOptionsPanel();
-      }}
-      position="end"
-      size="medium"
-      modalType="modal"
-    >
+    <>
       <DrawerHeader>
         <DrawerHeaderTitle
           action={
@@ -305,6 +302,20 @@ export const OptionsPanel: React.FC = () => {
           Made in Brooklyn with <Link href="https://react.dev/">React</Link> and <Link href="https://developer.microsoft.com/en-us/fluentui">Fluent UI</Link>.
         </Text>
       </DrawerBody>
-    </Drawer>
+    </>
   );
-}
+};
+
+export const OptionsPanel: React.FC<IOptionsPanelProps> = ({ open, onOpenChange }) => (
+  <Drawer
+    open={open}
+    onOpenChange={(_, data) => {
+      if (!data.open) onOpenChange(false);
+    }}
+    position="end"
+    size="medium"
+    modalType="modal"
+  >
+    {open ? <OptionsPanelContent onClose={() => onOpenChange(false)} /> : null}
+  </Drawer>
+);

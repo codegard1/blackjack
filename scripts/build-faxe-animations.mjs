@@ -9,7 +9,6 @@ import {
   SIZE,
   cloneGrid as cloneBaseGrid,
   compileAnimations,
-  fillRect,
   getPreviewDir,
   loadBaseGridFromSvg,
   loopClip as buildLoopClip,

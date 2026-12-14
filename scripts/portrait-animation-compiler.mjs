@@ -17,28 +17,47 @@ export function loadBaseGridFromSvg(svgPath, palette) {
   );
   const svg = readFileSync(svgPath, 'utf8');
   const grid = Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, () => '.'));
-  const rectRe = /<rect\s+([^>]+?)\/>/g;
+  const elementRe = /<(rect|path)\s+([^>]+?)\/>/g;
   const attrRe = /(\w+)="([^"]+)"/g;
+  const subpathRe = /M(\d+)\s+(\d+)h(\d+)v(\d+)H\1z/g;
   let match;
   let rectCount = 0;
 
-  while ((match = rectRe.exec(svg)) !== null) {
-    rectCount++;
+  while ((match = elementRe.exec(svg)) !== null) {
+    const [, tag, rawAttrs] = match;
     const attrs = {};
     let attrMatch;
-    while ((attrMatch = attrRe.exec(match[1])) !== null) {
+    while ((attrMatch = attrRe.exec(rawAttrs)) !== null) {
       attrs[attrMatch[1]] = attrMatch[2];
     }
     const ch = hexToChar[String(attrs.fill || '').toLowerCase()];
     if (!ch) throw new Error(`${svgPath} contains unknown color: ${attrs.fill}`);
 
-    const x = Number(attrs.x ?? 0);
-    const y = Number(attrs.y ?? 0);
-    const w = Number(attrs.width);
-    const h = Number(attrs.height);
-    for (let dy = 0; dy < h; dy++) {
-      for (let dx = 0; dx < w; dx++) {
-        grid[y + dy][x + dx] = ch;
+    if (tag === 'rect') {
+      rectCount++;
+      const x = Number(attrs.x ?? 0);
+      const y = Number(attrs.y ?? 0);
+      const w = Number(attrs.width);
+      const h = Number(attrs.height);
+      for (let dy = 0; dy < h; dy++) {
+        for (let dx = 0; dx < w; dx++) {
+          grid[y + dy][x + dx] = ch;
+        }
+      }
+    } else {
+      let subMatch;
+      subpathRe.lastIndex = 0;
+      while ((subMatch = subpathRe.exec(attrs.d ?? '')) !== null) {
+        rectCount++;
+        const x = Number(subMatch[1]);
+        const y = Number(subMatch[2]);
+        const w = Number(subMatch[3]);
+        const h = Number(subMatch[4]);
+        for (let dy = 0; dy < h; dy++) {
+          for (let dx = 0; dx < w; dx++) {
+            grid[y + dy][x + dx] = ch;
+          }
+        }
       }
     }
   }

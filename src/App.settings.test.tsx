@@ -144,6 +144,7 @@ it('uses table rules selected before starting a game', async () => {
   fireEvent.click(await screen.findByRole('radio', { name: '8' }));
   fireEvent.click(screen.getByRole('radio', { name: '6:5' }));
   fireEvent.click(screen.getByRole('button', { name: 'Close options' }));
+  // Let Fluent UI / tabster's 250ms modalizer cleanup timers settle before opening the next dialog
   await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
   fireEvent.click(screen.getByRole('button', { name: 'Start game' }));
   fireEvent.click(screen.getByRole('button', { name: 'Blackjack rules' }));
@@ -314,4 +315,17 @@ it('toggles character animations from the Options panel and remembers the settin
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   await act(async () => { await vi.dynamicImportSettled(); });
   expect(screen.getByRole('switch', { name: 'Character animations' })).not.toBeChecked();
+});
+
+it('toggles the Options drawer without writing settings to localStorage', async () => {
+  const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+  render(<App />);
+  setItemSpy.mockClear();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  await act(async () => { await vi.dynamicImportSettled(); });
+  expect(screen.getByRole('dialog', { name: 'Options' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close options' }));
+  expect(setItemSpy.mock.calls.filter(([key]) => key === String(StoreName.SETTINGSTORE))).toHaveLength(0);
 });

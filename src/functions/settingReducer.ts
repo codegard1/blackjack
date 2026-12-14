@@ -21,7 +21,7 @@ export function settingReducer(settings: SettingsState, action: ISettingReducerA
     return assignSettings(settings, settingDefaults, action.keys ?? Object.keys(settingDefaults) as SettingKey[]);
   }
   if (action.key === 'replace') {
-    return normalizeSettings(action.settings, settings) ?? settings;
+    return normalizeSettings(action.settings) ?? settings;
   }
   if (!(action.key in settingDefaults)) return settings;
   return { ...settings, [action.key]: action.value };

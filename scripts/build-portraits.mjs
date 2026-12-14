@@ -210,27 +210,43 @@ function toGrid({ id, palette, rows, overlay = [] }) {
   return grid;
 }
 
-/** One rect per horizontal run of a colour, over a full-size background rect. */
+/** Vertically merged pixel runs grouped by colour into compact SVG paths over a background rect. */
 function toSvg(portrait) {
   const grid = toGrid(portrait);
-  const rects = [];
+  const runs = [];
   grid.forEach((row, y) => {
     let x = 0;
     while (x < SIZE) {
       const ch = row[x];
       let end = x + 1;
       while (end < SIZE && row[end] === ch) end++;
-      if (ch !== '.') rects.push(`<rect x="${x}" y="${y}" width="${end - x}" height="1" fill="${portrait.palette[ch]}"/>`);
+      if (ch !== '.') {
+        const w = end - x;
+        const prev = runs.find((run) => run.x === x && run.w === w && run.ch === ch && run.y + run.h === y);
+        if (prev) prev.h++;
+        else runs.push({ x, y, w, h: 1, ch });
+      }
       x = end;
     }
   });
+  const byColor = new Map();
+  for (const run of runs) {
+    const color = portrait.palette[run.ch];
+    let group = byColor.get(color);
+    if (!group) {
+      group = [];
+      byColor.set(color, group);
+    }
+    group.push(`M${run.x} ${run.y}h${run.w}v${run.h}H${run.x}z`);
+  }
+  const paths = [...byColor.entries()].map(([color, subpaths]) => `<path fill="${color}" d="${subpaths.join('')}"/>`);
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIZE} ${SIZE}" width="${SIZE}" height="${SIZE}" shape-rendering="crispEdges">`,
     `<rect width="${SIZE}" height="${SIZE}" fill="${portrait.palette['.']}"/>`,
-    ...rects,
+    ...paths,
     '</svg>',
     '',
-  ].join('\n');
+  ].join('');
 }
 
 mkdirSync(OUT_DIR, { recursive: true });

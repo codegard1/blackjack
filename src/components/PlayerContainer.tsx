@@ -19,8 +19,9 @@ import { Info24Regular } from '@fluentui/react-icons';
 import { CardStack, StatusDisplay } from '.';
 import { getCharacter } from "../characters";
 import { CharacterPortrait } from "./CharacterPortrait";
+import { LazyBoundary, createLazy } from "./LazyBoundary";
 
-const CharacterDialog = React.lazy(() => import('./CharacterCard').then((m) => ({ default: m.CharacterDialog })));
+const CharacterDialog = createLazy(() => import('./CharacterCard').then((m) => ({ default: m.CharacterDialog })));
 import { IPlayerContainerProps } from "../interfaces";
 import { GameStatus } from "../enums";
 import { isRoundOver, isSeatWinner, seatStatus } from "../functions/seatStatus";
@@ -168,6 +169,11 @@ export const PlayerContainer: React.FC<IPlayerContainerProps> = React.memo((prop
 
   // State
   const [isCharacterOpen, setCharacterOpen] = React.useState(false);
+  const [hasOpenedCharacter, setHasOpenedCharacter] = React.useState(false);
+  const openCharacter = () => {
+    setHasOpenedCharacter(true);
+    setCharacterOpen(true);
+  };
   const character = getCharacter(playerKey);
 
 
@@ -204,11 +210,11 @@ export const PlayerContainer: React.FC<IPlayerContainerProps> = React.memo((prop
         }
         description={character && <Text size={300} className={styles.tagline}>&ldquo;{character.tagline}&rdquo;</Text>}
         action={character
-          ? <Button appearance="subtle" aria-label={`About ${player.title}`} icon={<Info24Regular />} onClick={() => setCharacterOpen(true)} />
+          ? <Button appearance="subtle" aria-label={`About ${player.title}`} icon={<Info24Regular />} onClick={openCharacter} />
           : <StatusDisplay player={player} />}
       />
-      {isCharacterOpen && (
-        <React.Suspense fallback={null}>
+      {hasOpenedCharacter && (
+        <LazyBoundary label={`${player.title}'s profile`} open={isCharacterOpen} onDismiss={() => setCharacterOpen(false)}>
           <CharacterDialog
             character={character}
             stats={player.stats}
@@ -218,7 +224,7 @@ export const PlayerContainer: React.FC<IPlayerContainerProps> = React.memo((prop
             open={isCharacterOpen}
             onOpenChange={setCharacterOpen}
           />
-        </React.Suspense>
+        </LazyBoundary>
       )}
 
       <div className={styles.body}>
@@ -242,7 +248,6 @@ export const PlayerContainer: React.FC<IPlayerContainerProps> = React.memo((prop
                     hidden={hand.cards.length === 0}
                     isSelectable
                     player={player}
-                    title={player.title}
                   />
                   {hand.result && <Text size={200}>{hand.isBusted ? 'Busted' : hand.result === 'blackjack' ? 'Blackjack' : hand.result}</Text>}
                 </div>

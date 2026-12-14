@@ -34,7 +34,6 @@ export type SettingsState = TableRules & {
   isCardDescVisible: boolean;
   isDealerHandVisible: boolean;
   isHandValueVisible: boolean;
-  isOptionsPanelVisible: boolean;
   /** point out the textbook play on the human's turn */
   isStrategyHintVisible: boolean;
   /** show toast notices for hand outcomes: blackjacks, busts, and round results */
@@ -79,7 +78,6 @@ export const settingDefaults: SettingsState = {
   isCardDescVisible: false,
   isDealerHandVisible: false,
   isHandValueVisible: false,
-  isOptionsPanelVisible: false,
   isStrategyHintVisible: false,
   isGameplayToastsEnabled: true,
   isPotToastsEnabled: true,

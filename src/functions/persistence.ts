@@ -61,8 +61,6 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 function isDeckState(value: unknown): value is DeckState {
   return isObject(value)
     && Array.isArray(value.cardKeys)
-    && Array.isArray(value.drawnKeys)
-    && Array.isArray(value.selectedKeys)
     && isObject(value.playerHands);
 }
 
@@ -110,14 +108,12 @@ export function gameSnapshot(state: GameState, { maxActivity }: { maxActivity?: 
       ...(state.isInsuranceOpen ? { isInsuranceOpen: true } : {}),
       gameStatus: state.gameStatus,
       gameStatusFlag: state.gameStatusFlag,
-      loser: state.loser,
       minimumBet: state.minimumBet,
       pot: state.pot,
       round: state.round,
       ...(state.session ? { session: cloneSessionSummary(state.session) } : {}),
       tableRules: tableRulesFrom(state.tableRules),
       turnCount: state.turnCount,
-      winner: state.winner,
     },
   };
 }
@@ -201,10 +197,9 @@ export { isValidSettingValue };
 /**
  * Normalize a remote settings object over the defaults. Returns undefined when the
  * value is not an object, has no known settings, or has an invalid value for any
- * known setting. Preserves the local drawer visibility so syncing never pops open
- * or slams shut the Options panel.
+ * known setting.
  */
-export function normalizeSettings(value: unknown, current?: SettingsState): SettingsState | undefined {
+export function normalizeSettings(value: unknown): SettingsState | undefined {
   if (!isObject(value)) return undefined;
   const keys = Object.keys(settingDefaults) as SettingKey[];
   let hasKnownKey = false;
@@ -216,14 +211,12 @@ export function normalizeSettings(value: unknown, current?: SettingsState): Sett
     settings[key] = value[key];
   }
   if (!hasKnownKey) return undefined;
-  settings.isOptionsPanelVisible = current?.isOptionsPanelVisible ?? false;
   return settings as SettingsState;
 }
 
-/** The form of settings sent to the server: excludes transient drawer visibility */
-export function toRemoteSettings(settings: SettingsState): Omit<SettingsState, 'isOptionsPanelVisible'> {
-  const { isOptionsPanelVisible: _, ...remote } = settings;
-  return remote;
+/** The form of settings sent to the server */
+export function toRemoteSettings(settings: SettingsState): SettingsState {
+  return settings;
 }
 
 /**
@@ -238,7 +231,6 @@ export function loadSettings(): SettingsState {
       if (isValidSettingValue(key, saved[key])) settings[key] = saved[key];
     }
   }
-  settings.isOptionsPanelVisible = false;
   return settings as SettingsState;
 }
 

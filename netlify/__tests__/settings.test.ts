@@ -19,8 +19,7 @@ vi.mock('../lib/mongo', async (importOriginal) => ({
 const SECRET = 'correct-horse-battery-staple-2026';
 const OWNER = mintOwnerId('google', SECRET, '107691503500061507151');
 const UNSIGNED = 'browser:3b2e6c1e-4f55-4a9e-9c1a-1d2e3f4a5b6c';
-const { isOptionsPanelVisible: _, ...remoteDefaults } = settingDefaults;
-const settings = { ...remoteDefaults, themeMode: 'dark', numberOfDecks: '6', isStrategyHintVisible: true };
+const settings = { ...settingDefaults, themeMode: 'dark', numberOfDecks: '6', isStrategyHintVisible: true };
 
 const call = (method: string, ownerId = OWNER, body?: unknown) => handler(
   new Request('http://localhost/api/settings', {

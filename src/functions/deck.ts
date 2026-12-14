@@ -48,8 +48,6 @@ export function createDeck(
 ): DeckState {
   return {
     cardKeys: shuffleKeys(buildCardKeys(numberOfDecks), rng),
-    drawnKeys: [],
-    selectedKeys: [],
     playerHands: {},
   };
 }
@@ -60,8 +58,6 @@ export function restoreDeckState(saved: DeckState): DeckState {
     Object.entries(saved.playerHands).map(([key, hand]) => [key, cloneHand(hand)]),
   );
   return {
-    selectedKeys: saved.selectedKeys.slice(),
-    drawnKeys: saved.drawnKeys.slice(),
     cardKeys: saved.cardKeys.slice(),
     playerHands,
   };
@@ -218,7 +214,7 @@ export function appendCardsToHand(
   });
 }
 
-/** Draw `count` cards from the top, bottom, or at random, recording them in `drawnKeys` */
+/** Draw `count` cards from the top, bottom, or at random */
 export function drawCards(
   deck: DeckState,
   count = 1,
@@ -252,7 +248,6 @@ export function drawCards(
     deck: {
       ...deck,
       cardKeys: remaining,
-      drawnKeys: [...deck.drawnKeys, ...drawn],
     },
     drawn,
   };
@@ -328,23 +323,5 @@ export function splitPlayerHand(
       },
     },
     isSplitAces,
-  };
-}
-
-/** Add a card key to `selectedKeys` if not already selected */
-export function selectCard(deck: DeckState, key: PlayingCardKey): DeckState {
-  if (deck.selectedKeys.includes(key)) return deck;
-  return {
-    ...deck,
-    selectedKeys: [...deck.selectedKeys, key],
-  };
-}
-
-/** Remove a card key from `selectedKeys` if present */
-export function unselectCard(deck: DeckState, key: PlayingCardKey): DeckState {
-  if (!deck.selectedKeys.includes(key)) return deck;
-  return {
-    ...deck,
-    selectedKeys: deck.selectedKeys.filter((item) => item !== key),
   };
 }

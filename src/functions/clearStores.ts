@@ -9,7 +9,6 @@ export function clearStores(options?: { includeSync?: boolean }) {
   localStorage.removeItem(StoreName.DECKSTORE);
   localStorage.removeItem(StoreName.PLAYERSTORE);
   localStorage.removeItem(StoreName.SETTINGSTORE);
-  localStorage.removeItem(StoreName.STATSTORE);
   localStorage.removeItem(StoreName.PROFILESTORE);
   if (options?.includeSync) {
     localStorage.removeItem(StoreName.SYNCSTORE);

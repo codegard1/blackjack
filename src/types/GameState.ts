@@ -29,9 +29,7 @@ export type GameState = {
   deck: DeckState;
   gameStatus: GameStatus;
   gameStatusFlag: boolean;
-  isSpinnerVisible: boolean;
   lastWriteTime: string;
-  loser?: PlayerKey;
   minimumBet: number;
   playerStore: IPlayerStoreState;
   pot: number;
@@ -39,7 +37,6 @@ export type GameState = {
   session?: SessionSummaryState;
   tableRules: TableRules;
   turnCount: number;
-  winner?: PlayerKey;
 }
 
 export type ActivityLogEntry = {

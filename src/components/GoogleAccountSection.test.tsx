@@ -132,6 +132,7 @@ describe('GoogleAccountSection in PlayersDialog', () => {
     await act(async () => { await vi.dynamicImportSettled(); });
     fireEvent.click(await screen.findByRole('radio', { name: 'Light' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close options' }));
+    // Let Fluent UI / tabster's 250ms modalizer cleanup timers settle before opening the next dialog
     await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
     expect(document.querySelector('[data-theme-mode]')).toHaveAttribute('data-theme-mode', 'light');
 

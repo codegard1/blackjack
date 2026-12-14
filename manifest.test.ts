@@ -13,7 +13,7 @@ describe('PWA installation assets', () => {
       scope: '/',
       display: 'standalone',
       theme_color: '#0f6cbd',
-      background_color: '#ebf3fc',
+      background_color: '#141414',
     });
   });
 

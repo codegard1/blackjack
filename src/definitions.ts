@@ -1,4 +1,3 @@
-import { PlayerStatus } from "./enums";
 import { IPlayer } from "./interfaces";
 
 /**
@@ -28,7 +27,6 @@ export const playerDefaults: IPlayer = {
     netResult: 0,
     winLossRatio: 0,
   },
-  status: PlayerStatus.OK,
   title: 'Default',
   totalBet: 0,
   turn: false,
