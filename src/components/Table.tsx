@@ -26,7 +26,7 @@ import { getPlayerHand, getPlayerHands } from "../functions/deck";
 import { allPlayers } from "../functions/playerStore";
 import { botAccountsFor, seatsFor } from "../functions/profiles";
 import { IPlayer } from "../interfaces";
-import { PlayerHandValue, tableRulesFrom } from "../types";
+import { AnnouncementTone, DeckState, GameState, PlayerHand, PlayerHandValue, QueueSide, tableRulesFrom } from "../types";
 
 const EMPTY_HAND_VALUE: PlayerHandValue = { aceAsEleven: 0, aceAsOne: 0, highest: 0 };
 
@@ -59,6 +59,111 @@ const useStyles = makeStyles({
   },
 });
 
+interface ITableFieldProps {
+  isStarted: boolean;
+  queueSide: QueueSide;
+  waitingSeats: IPlayer[];
+  focusPlayer?: IPlayer;
+  playedSeats: IPlayer[];
+  tablePlayers: IPlayer[];
+  deck: DeckState;
+  gameStatus: GameStatus;
+  revealDealerTotal: boolean;
+  isHandValueVisible: boolean;
+  toastFocusKey?: string;
+  toastFocusTone?: AnnouncementTone;
+  selectSeat: (key: string) => void;
+  controller?: IPlayer;
+  controllerHand?: PlayerHand;
+  activeHandIndex: number;
+  isAgentPaused: boolean;
+  gameState: GameState;
+}
+
+const TableField: React.FC<ITableFieldProps> = React.memo(({
+  isStarted,
+  queueSide,
+  waitingSeats,
+  focusPlayer,
+  playedSeats,
+  tablePlayers,
+  deck,
+  gameStatus,
+  revealDealerTotal,
+  isHandValueVisible,
+  toastFocusKey,
+  toastFocusTone,
+  selectSeat,
+  controller,
+  controllerHand,
+  activeHandIndex,
+  isAgentPaused,
+  gameState,
+}) => {
+  // A collapsed seat. During a game its chip brings the seat forward; before one it floats.
+  const renderChip = (player: IPlayer, role: 'waiting' | 'played', index: number) => {
+    const hand = isStarted ? deck.playerHands[player.key] : undefined;
+    // only the dealer's total waits on the hole card; players' cards are face up
+    const showTotal = isHandValueVisible && !!hand?.cards.length && (!isDealer(player) || revealDealerTotal);
+    return (
+      <div key={player.key} className="table-seat-slot" data-seat-key={player.key} data-seat-role={role}>
+        {isStarted ? (
+          <SeatChip
+            player={player}
+            status={seatTag(player, gameStatus)}
+            total={showTotal ? hand.handValue.highest : undefined}
+            cards={hand?.cards}
+            focus={toastFocusKey === player.key ? toastFocusTone : undefined}
+            onSelect={selectSeat}
+          />
+        ) : (
+          <SeatChip player={player} status={seatTag(player, gameStatus)} floating index={index} />
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="table-field">
+      <div className={mergeClasses('table-layout', isStarted ? 'is-started' : 'is-pregame', !focusPlayer && 'is-stageless', queueSide === 'right' && 'is-queue-right')}>
+        {waitingSeats.length > 0 && (
+          <div className="table-waiting" role="group" aria-label="Seats still to play, the dealer first">
+            {waitingSeats.map((player) => renderChip(player, 'waiting', tablePlayers.indexOf(player)))}
+          </div>
+        )}
+
+        {focusPlayer && (
+          <div key={focusPlayer.key} className="table-focus" data-seat-key={focusPlayer.key} data-seat-role="focus">
+            <PlayerContainer playerKey={focusPlayer.key} />
+          </div>
+        )}
+
+        {playedSeats.length > 0 && (
+          <div className="table-played" role="group" aria-label="Seats that have played, the latest first">
+            {playedSeats.map((player) => renderChip(player, 'played', tablePlayers.indexOf(player)))}
+          </div>
+        )}
+      </div>
+
+      {controller?.isNPC && (
+        <Agent
+          key={controller.key}
+          hasControl
+          gameStatus={gameStatus}
+          handValue={controllerHand?.handValue ?? EMPTY_HAND_VALUE}
+          cardCount={controllerHand?.cards.length ?? 0}
+          handCount={getPlayerHands(deck, controller.key).length}
+          handIndex={activeHandIndex}
+          isPaused={isAgentPaused}
+          playerKey={controller.key}
+          decide={() => decideSeatMove(gameState, controller.key, Math.random, activeHandIndex)}
+          delayMs={isDealer(controller) ? DEALER_ACTION_DELAY_MS : BOT_ACTION_DELAY_MS}
+        />
+      )}
+    </div>
+  );
+});
+
 /**
  * The board. Seats that are not on the stage wait as chips, in the reverse of turn order: the
  * dealer, who plays last, at the top and the human, who plays first, at the bottom. Seats still
@@ -82,7 +187,7 @@ export const Table: React.FC = () => {
   const { profiles } = useProfileContext();
   const styles = useStyles();
   const { deck, gameStatus, pot, playerStore, round } = gameState;
-  const players = allPlayers(playerStore);
+  const players = React.useMemo(() => allPlayers(playerStore), [playerStore]);
   const human = players.find(isHuman);
   const roundOver = isRoundOver(gameStatus);
   const isStarted = gameStatus !== GameStatus.Init && players.length > 0;
@@ -124,44 +229,28 @@ export const Table: React.FC = () => {
   // The seats off the stage wait in the reverse of turn order, the dealer first: those still to play
   // above the stage, the next to play closest to it, and those that have played below it
   const tablePlayers = isStarted ? players : pendingPlayers;
-  const turnOrder = isStarted
-    ? seatOrder(gameState)
-    : [...tablePlayers.filter((player) => !isDealer(player)), ...tablePlayers.filter(isDealer)].map((player) => player.key);
+  const turnOrder = React.useMemo(
+    () => isStarted
+      ? seatOrder(gameState)
+      : [...tablePlayers.filter((player) => !isDealer(player)), ...tablePlayers.filter(isDealer)].map((player) => player.key),
+    [isStarted, gameState, tablePlayers],
+  );
   // a dealer that was waiting when the round ended stays up there until its hole card has turned over, so the flip is seen
   const isTurning = holeCardFlip.isBusy && !holeCardFlip.holdsFocus && gameStatus >= GameStatus.RoundOver ? dealer?.key : undefined;
-  const queues = seatQueues(turnOrder, focusPlayer?.key, controller?.key, gameStatus >= GameStatus.RoundOver, isTurning);
-  const seatsOf = (keys: string[]) => keys.flatMap((key) => tablePlayers.find((player) => player.key === key) ?? []);
-  const waitingSeats = seatsOf(queues.waiting);
-  const playedSeats = seatsOf(queues.played);
+  const { waitingSeats, playedSeats } = React.useMemo(() => {
+    const queues = seatQueues(turnOrder, focusPlayer?.key, controller?.key, gameStatus >= GameStatus.RoundOver, isTurning);
+    const seatsOf = (keys: string[]) => keys.flatMap((key) => tablePlayers.find((player) => player.key === key) ?? []);
+    return {
+      waitingSeats: seatsOf(queues.waiting),
+      playedSeats: seatsOf(queues.played),
+    };
+  }, [turnOrder, focusPlayer?.key, controller?.key, gameStatus, isTurning, tablePlayers]);
 
   const pinMomentRef = React.useRef(pinMoment);
   React.useLayoutEffect(() => {
     pinMomentRef.current = pinMoment;
   }, [pinMoment]);
   const selectSeat = React.useCallback((key: string) => setPin({ key, moment: pinMomentRef.current }), []);
-
-  // A collapsed seat. During a game its chip brings the seat forward; before one it floats.
-  const renderChip = (player: IPlayer, role: 'waiting' | 'played', index: number) => {
-    const hand = isStarted ? deck.playerHands[player.key] : undefined;
-    // only the dealer's total waits on the hole card; players' cards are face up
-    const showTotal = settings.isHandValueVisible && !!hand?.cards.length && (!isDealer(player) || revealDealerTotal);
-    return (
-      <div key={player.key} className="table-seat-slot" data-seat-key={player.key} data-seat-role={role}>
-        {isStarted ? (
-          <SeatChip
-            player={player}
-            status={seatTag(player, gameStatus)}
-            total={showTotal ? hand.handValue.highest : undefined}
-            cards={hand?.cards}
-            focus={toastFocus?.key === player.key ? toastFocus.tone : undefined}
-            onSelect={selectSeat}
-          />
-        ) : (
-          <SeatChip player={player} status={seatTag(player, gameStatus)} floating index={index} />
-        )}
-      </div>
-    );
-  };
 
   const startGame = () => gameDispatch({
     type: GameAction.NewGame,
@@ -214,8 +303,9 @@ export const Table: React.FC = () => {
   );
 
   // Seats flow between the waiting seats above the stage, the stage and the played seats below it, and slide when a seat joins those below
+  const seatLayoutKey = `${isStarted ? 1 : 0}|${settings.queueSide}|${waitingSeats.map((p) => p.key).join(',')}|${focusPlayer?.key ?? ''}|${playedSeats.map((p) => p.key).join(',')}`;
   const boardRef = React.useRef<HTMLElement>(null);
-  useSeatFlip(boardRef);
+  useSeatFlip(boardRef, seatLayoutKey);
 
   return (
     <PotAnimationContext.Provider value={potMotion.isBusy || holeCardFlip.isBusy || isAnnouncingResults}>
@@ -224,44 +314,26 @@ export const Table: React.FC = () => {
         <main ref={boardRef} className="table-board" style={{ animation: 'table-enter 180ms ease-out', backgroundColor: tokens.colorNeutralBackground1, color: tokens.colorNeutralForeground1, borderRadius: activityDrawer.isOpen ? `${tokens.borderRadiusLarge} ${tokens.borderRadiusLarge} 0 0` : tokens.borderRadiusLarge, boxShadow: tokens.shadow16, display: 'flex', flexDirection: 'column' }}>
           {gameState.isSpinnerVisible && <Spinner size="large" label="Wait, wait..." aria-live="polite" />}
 
-          <div className="table-field">
-
-            <div className={mergeClasses('table-layout', isStarted ? 'is-started' : 'is-pregame', !focusPlayer && 'is-stageless', settings.queueSide === 'right' && 'is-queue-right')}>
-              {waitingSeats.length > 0 && (
-                <div className="table-waiting" role="group" aria-label="Seats still to play, the dealer first">
-                  {waitingSeats.map((player) => renderChip(player, 'waiting', tablePlayers.indexOf(player)))}
-                </div>
-              )}
-
-              {focusPlayer && (
-                <div key={focusPlayer.key} className="table-focus" data-seat-key={focusPlayer.key} data-seat-role="focus">
-                  <PlayerContainer playerKey={focusPlayer.key} />
-                </div>
-              )}
-
-              {playedSeats.length > 0 && (
-                <div className="table-played" role="group" aria-label="Seats that have played, the latest first">
-                  {playedSeats.map((player) => renderChip(player, 'played', tablePlayers.indexOf(player)))}
-                </div>
-              )}
-            </div>
-
-            {controller?.isNPC && (
-              <Agent
-                key={controller.key}
-                hasControl
-                gameStatus={gameStatus}
-                handValue={controllerHand?.handValue ?? EMPTY_HAND_VALUE}
-                cardCount={controllerHand?.cards.length ?? 0}
-                handCount={getPlayerHands(gameState.deck, controller.key).length}
-                handIndex={gameState.activeHandIndex}
-                isPaused={potMotion.isBusy || holeCardFlip.isBusy || isBacklogged}
-                playerKey={controller.key}
-                decide={() => decideSeatMove(gameState, controller.key, Math.random, gameState.activeHandIndex)}
-                delayMs={isDealer(controller) ? DEALER_ACTION_DELAY_MS : BOT_ACTION_DELAY_MS}
-              />
-            )}
-          </div>
+          <TableField
+            isStarted={isStarted}
+            queueSide={settings.queueSide}
+            waitingSeats={waitingSeats}
+            focusPlayer={focusPlayer}
+            playedSeats={playedSeats}
+            tablePlayers={tablePlayers}
+            deck={deck}
+            gameStatus={gameStatus}
+            revealDealerTotal={revealDealerTotal}
+            isHandValueVisible={settings.isHandValueVisible}
+            toastFocusKey={toastFocus?.key}
+            toastFocusTone={toastFocus?.tone}
+            selectSeat={selectSeat}
+            controller={controller}
+            controllerHand={controllerHand}
+            activeHandIndex={gameState.activeHandIndex}
+            isAgentPaused={potMotion.isBusy || holeCardFlip.isBusy || isBacklogged}
+            gameState={gameState}
+          />
 
           <div className={mergeClasses('table-dock', styles.dock, potLines.length > 0 && 'has-pot-toast')} style={{ '--pot-lines': potLines.length } as React.CSSProperties}>
             {/* the notices run just above the dock, beside the buttons, wherever a tall board is scrolled to */}

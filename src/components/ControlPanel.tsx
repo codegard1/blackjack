@@ -86,7 +86,7 @@ const Label: React.FC<{ children: React.ReactNode }> = ({ children }) =>
  * The human's game buttons, shown in the Table's dock: the action toolbar during a hand,
  * or Next hand and Change players once the hand is over
  */
-export const ControlPanel: React.FC<IControlPanelProps> = (props) => {
+export const ControlPanel: React.FC<IControlPanelProps> = React.memo((props) => {
 
   // Props
   const { playerKey, hidden } = props;
@@ -184,9 +184,11 @@ export const ControlPanel: React.FC<IControlPanelProps> = (props) => {
     }
   }, [hidden, npcFlag, isRoundComplete, isRoundDealt, currentPlayerKey, playerKey]);
 
-  React.useEffect(() => {
-    if (hidden || npcFlag) return;
-    const onKeyDown = (event: KeyboardEvent) => {
+  const onKeyDownRef = React.useRef<(event: KeyboardEvent) => void>(() => {});
+  const isKeyListening = !hidden && !npcFlag;
+  React.useLayoutEffect(() => {
+    if (!isKeyListening) return;
+    onKeyDownRef.current = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
       if (isWaiting || isInsurancePending || gameState.isInsuranceOpen) return;
       if (document.querySelector('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) return;
@@ -211,10 +213,14 @@ export const ControlPanel: React.FC<IControlPanelProps> = (props) => {
       event.preventDefault();
       action();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-    // no dependency list: the handlers above are made anew on every render, so the listener is too
   });
+
+  React.useEffect(() => {
+    if (!isKeyListening) return;
+    const listener = (event: KeyboardEvent) => onKeyDownRef.current(event);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, [isKeyListening]);
 
   // When the dealer shows an ace and insurance is enabled, offer the side bet before checking for a natural
   if (!hidden && !npcFlag && isInsurancePending) {
@@ -332,4 +338,4 @@ export const ControlPanel: React.FC<IControlPanelProps> = (props) => {
       {toolbar}
     </div>
   ) : toolbar;
-}
+});

@@ -390,4 +390,41 @@ describe('strategy hints', () => {
     renderHand(['Heart_14', 'Club_7'], 'Diamond_9', { currentPlayerKey: 'dealer' });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
+
+  it('keeps the window keydown listener registered across re-renders while invoking latest handlers', () => {
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+    const keydownCalls = (spy: typeof addSpy) => spy.mock.calls.filter(([type]) => type === 'keydown').length;
+
+    const state1 = gameReducer(createGameState(), { type: GameAction.NewGame, playerKeys: ['chris', 'dealer'] });
+    const dispatch1 = vi.fn();
+    const { rerender } = render(
+      <GameContext.Provider value={state1}>
+        <GameDispatchContext.Provider value={dispatch1}>
+          <ControlPanel playerKey="chris" />
+        </GameDispatchContext.Provider>
+      </GameContext.Provider>,
+    );
+    const initialAdds = keydownCalls(addSpy);
+    const initialRemoves = keydownCalls(removeSpy);
+    expect(initialAdds).toBeGreaterThanOrEqual(1);
+    expect(initialRemoves).toBe(0);
+
+    // Re-render with updated game state and a new dispatch spy; listener stays attached without churn
+    const state2 = { ...state1, pot: 50 };
+    const dispatch2 = vi.fn();
+    rerender(
+      <GameContext.Provider value={state2}>
+        <GameDispatchContext.Provider value={dispatch2}>
+          <ControlPanel playerKey="chris" />
+        </GameDispatchContext.Provider>
+      </GameContext.Provider>,
+    );
+    expect(keydownCalls(addSpy)).toBe(initialAdds);
+    expect(keydownCalls(removeSpy)).toBe(initialRemoves);
+
+    fireEvent.keyDown(window, { key: 'w' });
+    expect(dispatch1).not.toHaveBeenCalled();
+    expect(dispatch2).toHaveBeenCalledWith({ type: GameAction.Bet, playerKey: 'chris', betAmount: state2.minimumBet });
+  });
 });

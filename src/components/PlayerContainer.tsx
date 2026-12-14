@@ -141,7 +141,7 @@ const SPARKLES = [
 /**
  * The expanded seat: name, bank, status and cards. The human's buttons are in the Table's dock.
  */
-export const PlayerContainer: React.FC<IPlayerContainerProps> = (props) => {
+export const PlayerContainer: React.FC<IPlayerContainerProps> = React.memo((props) => {
 
   // Props
   const { playerKey } = props;
@@ -265,4 +265,4 @@ export const PlayerContainer: React.FC<IPlayerContainerProps> = (props) => {
       </div>
     </Card>
   );
-}
+});
