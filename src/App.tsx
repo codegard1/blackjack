@@ -52,16 +52,18 @@ const ActiveGame: React.FC = () => {
   // every action is given its time and a random seed here, so the reducer needs neither the clock nor Math.random
   const gameDispatch = React.useCallback((action: GameReducerAction) => dispatchGame(stampAction(action)), []);
   const [profiles, profileDispatch] = React.useReducer(profileReducer, undefined, loadProfiles);
-  // The Players dialog opens from the header and from the end-of-hand controls
+  // The Players dialog and Options drawer open from the header and end-of-hand controls
   const [isPlayersOpen, setPlayersOpen] = React.useState(false);
   const [hasOpenedPlayers, setHasOpenedPlayers] = React.useState(false);
-  const [hasOpenedOptions, setHasOpenedOptions] = React.useState(settings.isOptionsPanelVisible);
-  if (settings.isOptionsPanelVisible && !hasOpenedOptions) {
-    setHasOpenedOptions(true);
-  }
+  const [isOptionsOpen, setOptionsOpen] = React.useState(false);
+  const [hasOpenedOptions, setHasOpenedOptions] = React.useState(false);
   const openPlayers = React.useCallback(() => {
     setHasOpenedPlayers(true);
     setPlayersOpen(true);
+  }, []);
+  const toggleOptions = React.useCallback(() => {
+    setHasOpenedOptions(true);
+    setOptionsOpen((open) => !open);
   }, []);
 
   // Persist game and player profiles so a reload resumes where the player left off.
@@ -178,10 +180,10 @@ const ActiveGame: React.FC = () => {
           <GameStatusContext.Provider value={gameState.gameStatus}>
           <GameDispatchContext.Provider value={gameDispatch}>
             <PlayersDialogContext.Provider value={openPlayers}>
-              <AppHeader />
+              <AppHeader isOptionsOpen={isOptionsOpen} onToggleOptions={toggleOptions} />
               {hasOpenedOptions && (
                 <React.Suspense fallback={null}>
-                  <OptionsPanel />
+                  <OptionsPanel open={isOptionsOpen} onOpenChange={setOptionsOpen} />
                 </React.Suspense>
               )}
               <div className="app-content">

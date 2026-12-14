@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { settingDefaults } from '../../src/types/SettingState';
 import { parseSettingsBody, SETTINGS_MAX_BODY_BYTES } from './validateSettings';
 
-const { isOptionsPanelVisible: _, ...remoteDefaults } = settingDefaults;
-
 describe('parseSettingsBody', () => {
   it('returns the settings with unknown keys and isOptionsPanelVisible removed', () => {
     const settings = {
@@ -18,7 +16,7 @@ describe('parseSettingsBody', () => {
     };
     expect(parseSettingsBody(JSON.stringify({ settings }))).toEqual({
       data: {
-        ...remoteDefaults,
+        ...settingDefaults,
         themeMode: 'dark',
         accent: 'teal',
         numberOfDecks: '6',
@@ -28,8 +26,8 @@ describe('parseSettingsBody', () => {
   });
 
   it('accepts settings without isOptionsPanelVisible', () => {
-    expect(parseSettingsBody(JSON.stringify({ settings: remoteDefaults }))).toEqual({
-      data: remoteDefaults,
+    expect(parseSettingsBody(JSON.stringify({ settings: settingDefaults }))).toEqual({
+      data: settingDefaults,
     });
   });
 
@@ -45,9 +43,9 @@ describe('parseSettingsBody', () => {
   });
 
   it('rejects invalid enumerated or boolean setting values', () => {
-    expect(parseSettingsBody(JSON.stringify({ settings: { ...remoteDefaults, themeMode: 'neon' } }))).toHaveProperty('error');
-    expect(parseSettingsBody(JSON.stringify({ settings: { ...remoteDefaults, numberOfDecks: '4' } }))).toHaveProperty('error');
-    expect(parseSettingsBody(JSON.stringify({ settings: { ...remoteDefaults, isHandValueVisible: 'yes' } }))).toHaveProperty('error');
-    expect(parseSettingsBody(JSON.stringify({ settings: { ...remoteDefaults, isOptionsPanelVisible: 'open' } }))).toHaveProperty('error');
+    expect(parseSettingsBody(JSON.stringify({ settings: { ...settingDefaults, themeMode: 'neon' } }))).toHaveProperty('error');
+    expect(parseSettingsBody(JSON.stringify({ settings: { ...settingDefaults, numberOfDecks: '4' } }))).toHaveProperty('error');
+    expect(parseSettingsBody(JSON.stringify({ settings: { ...settingDefaults, isHandValueVisible: 'yes' } }))).toHaveProperty('error');
+    expect(parseSettingsBody(JSON.stringify({ settings: { ...settingDefaults, isOptionsPanelVisible: 'open' } }))).toHaveProperty('error');
   });
 });

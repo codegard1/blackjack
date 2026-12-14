@@ -7,6 +7,7 @@ import { ChevronDown16Regular, ChevronUp16Regular } from '@fluentui/react-icons'
 /* custom stuff */
 import { CardContainer } from '.';
 import { useGameStatus, useSettingContext } from '../context';
+import { GameStatus } from '../enums';
 import { ICardStackProps } from '../interfaces';
 import { handValue, isDealer, isHoleCardHidden, parseCard } from '../functions';
 
@@ -16,21 +17,23 @@ import { handValue, isDealer, isHoleCardHidden, parseCard } from '../functions';
  * @param props 
  * @returns 
  */
-export const CardStack: React.FC<ICardStackProps> = React.memo((props) => {
+interface ICardStackViewProps extends ICardStackProps {
+  gameStatus?: GameStatus;
+}
 
-  const {
-    cards,
-    hidden,
-    isSelectable,
-    player,
-    title,
-    variant = 'seat',
-  } = props;
+const CardStackView: React.FC<ICardStackViewProps> = ({
+  cards,
+  hidden,
+  isSelectable,
+  player,
+  title,
+  variant = 'seat',
+  gameStatus = GameStatus.Init,
+}) => {
   const isMini = variant === 'mini';
 
   // Context props
   const { settings } = useSettingContext();
-  const gameStatus = useGameStatus();
   // only the dealer's first card, the hole card, is dealt face down; players' cards are face up
   const hasHoleCard = isDealer(player);
   const isHoleHidden = isHoleCardHidden(player, settings.isDealerHandVisible, gameStatus);
@@ -88,4 +91,18 @@ export const CardStack: React.FC<ICardStackProps> = React.memo((props) => {
       )}
     </section>
   );
-});
+};
+
+const DealerCardStack: React.FC<ICardStackProps> = (props) => {
+  const gameStatus = useGameStatus();
+  return <CardStackView {...props} gameStatus={gameStatus} />;
+};
+
+/**
+ * A visual component that displays PlayingCards. Only the dealer subscribes to
+ * GameStatusContext (for hole-card visibility), so player hands avoid re-rendering
+ * on game-phase transitions.
+ */
+export const CardStack: React.FC<ICardStackProps> = React.memo((props) =>
+  isDealer(props.player) ? <DealerCardStack {...props} /> : <CardStackView {...props} />
+);

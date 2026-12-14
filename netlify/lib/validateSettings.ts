@@ -9,11 +9,10 @@ import { isObject, parseJsonBody } from './validate';
 /** The largest request body a settings PUT accepts; a full settings object is under 1 KB */
 export const SETTINGS_MAX_BODY_BYTES = 4 * 1024;
 
-/** The settings stored for an owner: all configurable settings except transient drawer visibility */
-export type RemoteSettings = Omit<SettingsState, 'isOptionsPanelVisible'>;
+/** The settings stored for an owner */
+export type RemoteSettings = SettingsState;
 
-const PERSISTED_KEYS = (Object.keys(settingDefaults) as SettingKey[])
-  .filter((key): key is Exclude<SettingKey, 'isOptionsPanelVisible'> => key !== 'isOptionsPanelVisible');
+const PERSISTED_KEYS = Object.keys(settingDefaults) as SettingKey[];
 
 /** Keep only the persisted settings fields, returning undefined if any are missing or invalid */
 function pickSettings(value: unknown): RemoteSettings | undefined {

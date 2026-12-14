@@ -309,13 +309,13 @@ describe('persistence', () => {
     expect(bounded.map((entry) => entry.id)).toEqual([7, 8, 9, 10, 11]);
   });
 
-  it('merges saved settings over defaults and always starts with the options panel closed', () => {
-    saveSettings({ ...settingDefaults, isActivityLogVisible: true, isOptionsPanelVisible: true });
-    localStorage.setItem(StoreName.SETTINGSTORE, JSON.stringify({ isActivityLogVisible: true, bogus: 'x', isSplashScreenVisible: false }));
+  it('merges saved settings over defaults and drops unknown or legacy keys', () => {
+    saveSettings({ ...settingDefaults, isActivityLogVisible: true });
+    localStorage.setItem(StoreName.SETTINGSTORE, JSON.stringify({ isActivityLogVisible: true, isOptionsPanelVisible: true, bogus: 'x', isSplashScreenVisible: false }));
 
     const loaded = loadSettings();
     expect(loaded.isActivityLogVisible).toBe(true);
-    expect(loaded.isOptionsPanelVisible).toBe(false);
+    expect(loaded).not.toHaveProperty('isOptionsPanelVisible');
     expect(loaded).not.toHaveProperty('bogus');
     expect(loaded).not.toHaveProperty('isSplashScreenVisible');
   });

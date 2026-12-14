@@ -147,13 +147,7 @@ const count = formatCount;
 
 const STAT_HEADINGS = ['Player', 'Hands', 'Won', 'Lost', 'Pushed', 'Win rate', 'Blackjacks', 'Busts', 'Net'];
 
-/**
- * Choose who plays the next game and which computer players join, add player names, and see everyone's statistics
- */
-export const PlayersDialog: React.FC<IPlayersDialogProps> = (props) => {
-
-  // Props
-  const { open, onOpenChange } = props;
+const PlayersDialogContent: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const styles = useStyles();
   const community = useCommunityStats();
 
@@ -189,8 +183,7 @@ export const PlayersDialog: React.FC<IPlayersDialogProps> = (props) => {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(_, data) => onOpenChange(data.open)}>
-      <DialogSurface className={styles.surface}>
+    <DialogSurface className={styles.surface}>
         <DialogBody>
           <DialogTitle>Players</DialogTitle>
           <DialogContent className={styles.content}>
@@ -399,7 +392,7 @@ export const PlayersDialog: React.FC<IPlayersDialogProps> = (props) => {
 
           </DialogContent>
           <DialogActions>
-            <Button appearance="primary" onClick={() => onOpenChange(false)}>Close</Button>
+            <Button appearance="primary" onClick={onClose}>Close</Button>
           </DialogActions>
         </DialogBody>
         {/* nested inside the surface: a Dialog's own children are read as its trigger and surface */}
@@ -417,7 +410,15 @@ export const PlayersDialog: React.FC<IPlayersDialogProps> = (props) => {
           </React.Suspense>
         )}
       </DialogSurface>
-    </Dialog>
   );
-}
+};
+
+/**
+ * Choose who plays the next game and which computer players join, add player names, and see everyone's statistics
+ */
+export const PlayersDialog: React.FC<IPlayersDialogProps> = ({ open, onOpenChange }) => (
+  <Dialog open={open} onOpenChange={(_, data) => onOpenChange(data.open)}>
+    {open ? <PlayersDialogContent onClose={() => onOpenChange(false)} /> : <React.Fragment />}
+  </Dialog>
+);
 

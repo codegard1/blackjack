@@ -2,7 +2,7 @@
 import React from "react";
 
 // Local Resources
-import { useGameContext } from "../context";
+import { useGameDispatch } from "../context";
 import { GameAction, GameStatus } from "../enums";
 import { IAgentProps } from "../interfaces/IAgentProps";
 
@@ -19,7 +19,7 @@ export const BOT_ACTION_DELAY_MS = 1000;
  */
 export const Agent: React.FC<IAgentProps> = (props) => {
 
-  const { gameDispatch } = useGameContext();
+  const gameDispatch = useGameDispatch();
   const { hasControl, gameStatus, handValue, cardCount, handCount = 1, playerKey, handIndex = 0, delayMs = DEALER_ACTION_DELAY_MS, isPaused = false } = props;
 
   // the latest decision function, read when the delay is up, so a re-render does not reschedule

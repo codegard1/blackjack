@@ -1,6 +1,6 @@
 import React from 'react';
 import { Avatar, Button, Text, makeStyles, tokens } from '@fluentui/react-components';
-import { useGameContext, useProfileContext, useSettingContext } from '../context';
+import { useGameDispatch, useProfileDispatch, useSettingContext } from '../context';
 import { GameAction } from '../enums';
 import { botAccountsFor, defaultProfileState, seatsFor } from '../functions/profiles';
 import { GoogleUser, loadSyncState, signInWithGoogle, signOutGoogle, subscribeSyncState } from '../functions/remote';
@@ -105,8 +105,8 @@ export type GoogleAccountSectionProps = {
  */
 export const GoogleAccountSection: React.FC<GoogleAccountSectionProps> = ({ clientId }) => {
   const styles = useStyles();
-  const { profileDispatch } = useProfileContext();
-  const { gameDispatch } = useGameContext();
+  const profileDispatch = useProfileDispatch();
+  const gameDispatch = useGameDispatch();
   const { settings, toggleSetting } = useSettingContext();
   const prefersDark = usePrefersDark();
   const dark = isDarkMode(resolveThemeMode(settings.themeMode, prefersDark));

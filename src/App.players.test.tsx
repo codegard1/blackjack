@@ -425,4 +425,5 @@ it('lets a ready character back to the table when "Let back when ready" is switc
 
   fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
   expect(screen.queryByText('Ready to return')).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'Players' })).not.toBeInTheDocument();
 });

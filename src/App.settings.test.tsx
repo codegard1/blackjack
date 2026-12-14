@@ -315,3 +315,16 @@ it('toggles character animations from the Options panel and remembers the settin
   await act(async () => { await vi.dynamicImportSettled(); });
   expect(screen.getByRole('switch', { name: 'Character animations' })).not.toBeChecked();
 });
+
+it('toggles the Options drawer without writing settings to localStorage', async () => {
+  const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+  render(<App />);
+  setItemSpy.mockClear();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  await act(async () => { await vi.dynamicImportSettled(); });
+  expect(screen.getByRole('dialog', { name: 'Options' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close options' }));
+  expect(setItemSpy.mock.calls.filter(([key]) => key === String(StoreName.SETTINGSTORE))).toHaveLength(0);
+});
