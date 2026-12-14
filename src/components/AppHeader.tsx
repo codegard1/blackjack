@@ -22,8 +22,9 @@ import { BookOpen24Regular, Info24Regular, People24Regular, Settings24Regular } 
 // Local Resources
 import { usePlayersDialog } from '../context';
 import { AppLogo } from './AppLogo';
+import { LazyBoundary, createLazy } from './LazyBoundary';
 
-const RulesDialog = React.lazy(() => import('./RulesDialog').then((m) => ({ default: m.RulesDialog })));
+const RulesDialog = createLazy(() => import('./RulesDialog').then((m) => ({ default: m.RulesDialog })));
 import { PAGE_GUTTER } from '../theme/layout';
 import { description, repository, version } from '../../package.json';
 
@@ -120,9 +121,9 @@ export const AppHeader: React.FC<IAppHeaderProps> = React.memo(({ isOptionsOpen 
           <Button appearance="subtle" aria-label="Blackjack rules" icon={<BookOpen24Regular />} onClick={openRules} />
         </Tooltip>
         {hasOpenedRules && (
-          <React.Suspense fallback={null}>
+          <LazyBoundary label="Blackjack rules" open={isRulesOpen} onDismiss={() => setRulesOpen(false)}>
             <RulesDialog open={isRulesOpen} onOpenChange={setRulesOpen} />
-          </React.Suspense>
+          </LazyBoundary>
         )}
         <Tooltip content="Players" relationship="label">
           <Button appearance="subtle" aria-label="Players" icon={<People24Regular />} onClick={openPlayers} />

@@ -354,6 +354,7 @@ it("overrides a character's work task from the Players dialog before and during 
   expect(taskSelect.value).toBe('weaving-baskets');
 
   fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  // Let Fluent UI / tabster's 250ms modalizer cleanup timers settle before opening the next dialog
   await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
 
   // Starting the game runs collectAntes: broke Ogion ($10 < $25) leaves to work on the overridden task

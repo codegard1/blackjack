@@ -44,8 +44,9 @@ import { isWorkTaskId } from '../types';
 import { BalanceChart } from './BalanceChart';
 import { CharacterPortrait } from './CharacterPortrait';
 import { GoogleAccountSection } from './GoogleAccountSection';
+import { LazyBoundary, createLazy } from './LazyBoundary';
 
-const CharacterDialog = React.lazy(() => import('./CharacterCard').then((m) => ({ default: m.CharacterDialog })));
+const CharacterDialog = createLazy(() => import('./CharacterCard').then((m) => ({ default: m.CharacterDialog })));
 
 const useStyles = makeStyles({
   surface: {
@@ -160,6 +161,11 @@ const PlayersDialogContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
   const [error, setError] = React.useState<string>();
 
   const [characterId, setCharacterId] = React.useState<string>();
+  const [isCharacterOpen, setCharacterOpen] = React.useState(false);
+  const openCharacter = (id: string) => {
+    setCharacterId(id);
+    setCharacterOpen(true);
+  };
   const [tab, setTab] = React.useState<'roster' | 'session'>('roster');
 
   const humans = humanProfiles(profiles.profiles);
@@ -308,7 +314,7 @@ const PlayersDialogContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                           />
                           <Text size={200} className={styles.rosterTagline}>&ldquo;{bot.tagline}&rdquo;</Text>
                         </div>
-                        <Button appearance="subtle" size="small" onClick={() => setCharacterId(bot.id)}>{`About ${bot.name}`}</Button>
+                        <Button appearance="subtle" size="small" onClick={() => openCharacter(bot.id)}>{`About ${bot.name}`}</Button>
                       </div>
                       <div className={styles.rosterWork}>
                         <Text size={200} className={styles.rosterStatus}>{statusSummary}</Text>
@@ -397,17 +403,17 @@ const PlayersDialogContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
         </DialogBody>
         {/* nested inside the surface: a Dialog's own children are read as its trigger and surface */}
         {characterId && (
-          <React.Suspense fallback={null}>
+          <LazyBoundary label="character profile" open={isCharacterOpen} onDismiss={() => setCharacterOpen(false)}>
             <CharacterDialog
               character={getCharacter(characterId)}
               stats={profiles.profiles.find((profile) => profile.id === characterId)?.stats}
               account={activeBotAccounts[characterId] ?? profileBotAccounts[characterId]}
               minimumBet={gameState.minimumBet}
               isSeated={profiles.opponentIds.includes(characterId)}
-              open={!!characterId}
-              onOpenChange={(isOpen) => { if (!isOpen) setCharacterId(undefined); }}
+              open={isCharacterOpen}
+              onOpenChange={setCharacterOpen}
             />
-          </React.Suspense>
+          </LazyBoundary>
         )}
       </DialogSurface>
   );

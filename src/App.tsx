@@ -7,9 +7,10 @@ import { Card, FluentProvider, Text, makeStyles, tokens } from '@fluentui/react-
 // Local Resources
 import './App.css';
 import { AppHeader, Table } from './components';
+import { LazyBoundary, createLazy } from './components/LazyBoundary';
 
-const OptionsPanel = React.lazy(() => import('./components/OptionsPanel').then((m) => ({ default: m.OptionsPanel })));
-const PlayersDialog = React.lazy(() => import('./components/PlayersDialog').then((m) => ({ default: m.PlayersDialog })));
+const OptionsPanel = createLazy(() => import('./components/OptionsPanel').then((m) => ({ default: m.OptionsPanel })));
+const PlayersDialog = createLazy(() => import('./components/PlayersDialog').then((m) => ({ default: m.PlayersDialog })));
 import { GameContext, GameDispatchContext, GameStatusContext, PlayersDialogContext, ProfileContext, ProfileDispatchContext, SettingContext, SettingDispatchContext, useSettingContext } from './context';
 import { GameAction, GameStatus } from './enums';
 import { allPlayers, botAccountsFor, collectStats, diffStats, gameReducer, isBetweenHands, loadGameState, loadProfiles, loadSettings, profileReducer, rosterSignature, saveGameState, saveProfiles, saveSettings, seatsFor, settingReducer, stampAction, useCommunitySync, useGameSync, useProfileSync, useSettingSync, useTabLock } from './functions';
@@ -182,17 +183,17 @@ const ActiveGame: React.FC = () => {
             <PlayersDialogContext.Provider value={openPlayers}>
               <AppHeader isOptionsOpen={isOptionsOpen} onToggleOptions={toggleOptions} />
               {hasOpenedOptions && (
-                <React.Suspense fallback={null}>
+                <LazyBoundary label="Settings" open={isOptionsOpen} onDismiss={() => setOptionsOpen(false)}>
                   <OptionsPanel open={isOptionsOpen} onOpenChange={setOptionsOpen} />
-                </React.Suspense>
+                </LazyBoundary>
               )}
               <div className="app-content">
                 <Table />
               </div>
               {hasOpenedPlayers && (
-                <React.Suspense fallback={null}>
+                <LazyBoundary label="Players" open={isPlayersOpen} onDismiss={() => setPlayersOpen(false)}>
                   <PlayersDialog open={isPlayersOpen} onOpenChange={setPlayersOpen} />
-                </React.Suspense>
+                </LazyBoundary>
               )}
             </PlayersDialogContext.Provider>
           </GameDispatchContext.Provider>
