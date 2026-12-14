@@ -353,7 +353,7 @@ export function hasProfileProgress(state: ProfileState): boolean {
 }
 
 /**
- * Combine a Google account's remote profiles with anonymous local progress from this
+ * Combine a Netlify account's remote profiles with anonymous local progress from this
  * browser, summing lifetime statistics for matching profiles and keeping any new
  * human profiles created locally (up to MAX_PROFILES).
  */

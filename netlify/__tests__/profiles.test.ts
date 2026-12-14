@@ -189,15 +189,15 @@ describe('profiles function', () => {
     expect(await createConflict.json()).toEqual({ error: 'Conflict.', updatedAt: 1700000000999 });
   });
 
-  it('retires merged anonymous browser owner from profiles and npcLedger on Google merge PUT (#231)', async () => {
-    const googleOwner = mintOwnerId('google', SECRET, '107691503500061507151');
+  it('retires merged anonymous browser owner from profiles and npcLedger on Netlify merge PUT (#231)', async () => {
+    const netlifyOwner = mintOwnerId('netlify', SECRET, '550e8400-e29b-41d4-a716-446655440000');
     updateOne.mockResolvedValueOnce({ acknowledged: true, matchedCount: 1 });
     deleteOne.mockResolvedValue({ acknowledged: true, deletedCount: 1 });
 
     const response = await handler(new Request('http://localhost/api/profiles', {
       method: 'PUT',
       headers: {
-        Authorization: `Bearer ${googleOwner}`,
+        Authorization: `Bearer ${netlifyOwner}`,
         'X-Merged-From-Owner': OWNER,
       },
       body: JSON.stringify({ profiles }),

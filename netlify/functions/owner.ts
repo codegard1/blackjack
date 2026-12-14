@@ -1,25 +1,25 @@
 import type { Config } from '@netlify/functions';
-import { verifyGoogleCredential } from '../lib/google';
 import { json } from '../lib/handler';
+import { readNetlifyIdentity } from '../lib/identity';
 import { ConfigError } from '../lib/mongo';
-import { GOOGLE_OWNER_KIND, mintOwnerId, readOwnerSecret } from '../lib/owner';
+import { mintOwnerId, NETLIFY_OWNER_KIND, readOwnerSecret } from '../lib/owner';
 import { parseJsonBody } from '../lib/validate';
 
-const MAX_CREDENTIAL_BODY_BYTES = 8 * 1024;
+const MAX_OWNER_BODY_BYTES = 1024;
 
 /**
  * POST /api/owner -> 201 { ownerId } (empty body: anonymous browser id)
- * POST /api/owner <- { credential } -> 200 { ownerId, user } (Google ID token)
+ * POST /api/owner <- { provider: 'netlify' } -> 200 { ownerId, user } (Netlify Identity session)
  *
- * Issue a signed owner id to an anonymous browser or a verified Google account.
- * The profiles and game functions refuse ids without a valid signature. For a
- * given Google account subject (`sub`), the signed `google:<sub>.<signature>` id
- * is deterministic, so every browser signed in to that account shares the same
- * cloud documents.
+ * Issue a signed owner id to an anonymous browser or a verified Netlify Identity
+ * account. The profiles, settings, and game functions refuse ids without a valid
+ * signature. For a given Netlify Identity user id, the signed
+ * `netlify:<id>.<signature>` id is deterministic, so every browser signed in to
+ * that account shares the same cloud documents.
  */
 export default async (req?: Request): Promise<Response> => {
   try {
-    if (req && Number(req.headers.get('content-length') ?? 0) > MAX_CREDENTIAL_BODY_BYTES) {
+    if (req && Number(req.headers.get('content-length') ?? 0) > MAX_OWNER_BODY_BYTES) {
       return json({ error: 'Body too large.' }, 413);
     }
     const text = req ? await req.text() : '';
@@ -27,26 +27,25 @@ export default async (req?: Request): Promise<Response> => {
       return json({ ownerId: mintOwnerId() }, 201);
     }
 
-    if (Buffer.byteLength(text) > MAX_CREDENTIAL_BODY_BYTES) {
+    if (Buffer.byteLength(text) > MAX_OWNER_BODY_BYTES) {
       return json({ error: 'Body too large.' }, 413);
     }
     const parsed = parseJsonBody(text);
     if ('error' in parsed) {
       return json({ error: parsed.error }, 400);
     }
-    const { credential } = parsed.body;
-    if (typeof credential !== 'string' || credential.trim() === '' || credential.length > 4096) {
-      return json({ error: 'Body must be { credential: string }.' }, 400);
+    if (parsed.body.provider !== NETLIFY_OWNER_KIND) {
+      return json({ error: "Body must be { provider: 'netlify' }." }, 400);
     }
 
     const secret = readOwnerSecret();
-    const identity = await verifyGoogleCredential(credential);
+    const identity = await readNetlifyIdentity();
     if (!identity) {
-      return json({ error: 'Invalid Google credential.' }, 401);
+      return json({ error: 'Not signed in with Netlify Identity.' }, 401);
     }
 
-    const { sub, ...user } = identity;
-    return json({ ownerId: mintOwnerId(GOOGLE_OWNER_KIND, secret, sub), user }, 200);
+    const { id, ...user } = identity;
+    return json({ ownerId: mintOwnerId(NETLIFY_OWNER_KIND, secret, id), user }, 200);
   } catch (error) {
     if (error instanceof ConfigError) {
       console.error(`owner: ${error.message}`);

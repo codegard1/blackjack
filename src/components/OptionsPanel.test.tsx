@@ -3,7 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { loadSyncState, saveSyncState } from '../functions/remote';
 
-const GOOGLE_OWNER = 'google:107691503500061507151.c2lnbmVkLWJ5LXRoZS1zZXJ2ZXItZm9yLXRlc3RzLTAx';
+vi.mock('@netlify/identity', () => ({
+  AUTH_EVENTS: { LOGIN: 'login', LOGOUT: 'logout', TOKEN_REFRESH: 'token_refresh', USER_UPDATED: 'user_updated', RECOVERY: 'recovery' },
+  logout: vi.fn().mockResolvedValue(undefined),
+  getUser: vi.fn().mockResolvedValue(null),
+  handleAuthCallback: vi.fn().mockResolvedValue(null),
+  onAuthChange: vi.fn(() => () => {}),
+}));
+
+const NETLIFY_OWNER = 'netlify:550e8400-e29b-41d4-a716-446655440000.c2lnbmVkLWJ5LXRoZS1zZXJ2ZXItZm9yLXRlc3RzLTAx';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -13,7 +21,7 @@ afterEach(() => {
 describe('OptionsPanel Clear Stores', () => {
   it('requires confirmation and drops the active owner id so cloud data is never overwritten', async () => {
     saveSyncState({
-      ownerId: GOOGLE_OWNER,
+      ownerId: NETLIFY_OWNER,
       user: { name: 'Chris Odegard', email: 'chris@example.com' },
       syncedAt: { profiles: 100, game: 100, settings: 100 },
     });
@@ -31,7 +39,7 @@ describe('OptionsPanel Clear Stores', () => {
 
     // Cancel leaves local state and ownerId intact
     fireEvent.click(within(confirmBox).getByRole('button', { name: 'Cancel' }));
-    expect(loadSyncState().ownerId).toBe(GOOGLE_OWNER);
+    expect(loadSyncState().ownerId).toBe(NETLIFY_OWNER);
     expect(screen.queryByRole('region', { name: 'Confirm clear local data' })).not.toBeInTheDocument();
 
     // Re-open and confirm clears local data and drops the previous ownerId
@@ -41,11 +49,11 @@ describe('OptionsPanel Clear Stores', () => {
 
     expect(loadSyncState().ownerId).toBeUndefined();
     expect(loadSyncState().user).toBeUndefined();
-    // No PUT was sent to the previous Google owner
+    // No PUT was sent to the previous Netlify owner
     const putToOldOwner = fetchMock.mock.calls.some(([, init]) => {
       const headers = (init as RequestInit | undefined)?.headers as Record<string, string> | undefined;
       return (init as RequestInit | undefined)?.method === 'PUT'
-        && headers?.Authorization === `Bearer ${GOOGLE_OWNER}`;
+        && headers?.Authorization === `Bearer ${NETLIFY_OWNER}`;
     });
     expect(putToOldOwner).toBe(false);
   }, 15_000);
