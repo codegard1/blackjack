@@ -50,6 +50,7 @@ it.each([
   expect(screen.queryByRole('button', { name: 'Dismiss message' })).not.toBeInTheDocument();
 
   // the log shows each entry once the table toasts for it have played
+  fireEvent.click(screen.getByRole('button', { name: 'Activity log' }));
   const log = () => within(document.getElementById('ActivityLogRoot') as HTMLElement);
   act(() => vi.advanceTimersByTime(30_000));
   expect(log().getByText(humanLog)).toBeInTheDocument();

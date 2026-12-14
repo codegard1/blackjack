@@ -680,6 +680,19 @@ describe('seatTag', () => {
     expect(seatTag(dealer({ result: 'push' }), GameStatus.RoundOver)?.text).toBe('Dealer · 🤝 Even');
   });
 
+  it('interns status and dealer tag descriptors across calls', () => {
+    expect(seatStatus(seat({ isStaying: true }), GameStatus.InProgress)).toBe(
+      seatStatus(seat({ isStaying: true }), GameStatus.InProgress),
+    );
+    expect(seatStatus(seat({ awayTask: 'herding-goats' }), GameStatus.InProgress)).toBe(
+      seatStatus(seat({ awayTask: 'herding-goats' }), GameStatus.InProgress),
+    );
+    expect(seatTag(dealer({ turn: true }), GameStatus.InProgress)).toBe(
+      seatTag(dealer({ turn: true }), GameStatus.InProgress),
+    );
+    expect(seatTag(dealer(), GameStatus.Init)).toBe(seatTag(dealer(), GameStatus.Init));
+  });
+
   it('tracks pot contributions accurately even after the live activity log is trimmed', () => {
     let state = gameReducer(createGameState(), { type: GameAction.NewGame, playerKeys: ['chris', 'dealer'], now: 1000, seed: 1 });
     state = gameReducer(state, { type: GameAction.EvaluateGame, now: 2000, seed: 2 });

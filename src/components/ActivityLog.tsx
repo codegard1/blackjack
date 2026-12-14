@@ -125,8 +125,28 @@ export const ActivityLogToggle: React.FC<{ isOpen: boolean; onToggle: () => void
 
 /** The ids of the entries not seen before; none when the log was cleared or replaced */
 function newEntryIds(entries: ActivityLogEntry[], seenThrough: number): Set<number> {
-  return new Set(entries.filter((entry) => entry.id > seenThrough).map((entry) => entry.id));
+  const ids = new Set<number>();
+  for (let i = entries.length - 1; i >= 0; i -= 1) {
+    if (entries[i].id <= seenThrough) break;
+    ids.add(entries[i].id);
+  }
+  return ids;
 }
+
+const dateTimeFormat = new Intl.DateTimeFormat('en-US', {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+const timeFormat = new Intl.DateTimeFormat('en-US', {
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+});
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
 
@@ -138,10 +158,35 @@ const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion:
 export const ActivityLog = React.memo(function ActivityLog({ entries, isOpen }: IActivityLogProps) {
 
   const [sort, setSort] = React.useState<SortState>(DEFAULT_SORT);
+  const [showContent, setShowContent] = React.useState(isOpen);
+  if (isOpen && !showContent) {
+    setShowContent(true);
+  }
+  React.useEffect(() => {
+    if (isOpen || !showContent) return;
+    const timeoutId = window.setTimeout(() => setShowContent(false), ACTIVITY_DRAWER_MS);
+    return () => window.clearTimeout(timeoutId);
+  }, [isOpen, showContent]);
+
   const [announcement, setAnnouncement] = React.useState('');
   const announcedThrough = React.useRef(entries[entries.length - 1]?.id ?? 0);
-  const hands = groupByHand(entries);
   const latestId = entries[entries.length - 1]?.id ?? 0;
+
+  const sortedHands = React.useMemo(() => {
+    if (!showContent) return [];
+    const compareEntries = (first: ActivityLogEntry, second: ActivityLogEntry): number => {
+      const comparison = sort.column === 'timestamp'
+        ? first.timestamp - second.timestamp
+        : sort.column === 'name'
+          ? (first.name || 'Game').localeCompare(second.name || 'Game')
+          : first.description.localeCompare(second.description);
+      return (comparison || first.id - second.id) * (sort.direction === 'ascending' ? 1 : -1);
+    };
+    return groupByHand(entries).map((hand) => ({
+      ...hand,
+      entries: hand.entries.slice().sort(compareEntries),
+    }));
+  }, [entries, sort, showContent]);
 
   React.useEffect(() => {
     if (latestId < announcedThrough.current) {
@@ -191,15 +236,6 @@ export const ActivityLog = React.memo(function ActivityLog({ entries, isOpen }: 
     }));
   };
 
-  const compareEntries = (first: ActivityLogEntry, second: ActivityLogEntry): number => {
-    const comparison = sort.column === 'timestamp'
-      ? first.timestamp - second.timestamp
-      : sort.column === 'name'
-        ? (first.name || 'Game').localeCompare(second.name || 'Game')
-        : first.description.localeCompare(second.description);
-    return (comparison || first.id - second.id) * (sort.direction === 'ascending' ? 1 : -1);
-  };
-
   return (
     <>
       <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
@@ -214,14 +250,14 @@ export const ActivityLog = React.memo(function ActivityLog({ entries, isOpen }: 
           >
             <Text as="h2" id="activity-log-heading" size={500} weight="semibold">Activity Log</Text>
             <div className="activity-log-content">
-              {hands.length === 0
+              {showContent && (sortedHands.length === 0
                 ? <Text size={300}>No activity yet</Text>
-                : hands.map((hand) => (
+                : sortedHands.map((hand) => (
                   <section key={hand.key} className="activity-hand" aria-labelledby={`activity-${hand.key}`}>
                     <header className="activity-session-header">
                       <Text as="h3" id={`activity-${hand.key}`} weight="semibold">{hand.label}</Text>
                       <time dateTime={new Date(hand.newest).toISOString()}>
-                        {new Date(hand.newest).toLocaleString('en-US')}
+                        {dateTimeFormat.format(hand.newest)}
                       </time>
                     </header>
                     <div className="activity-table-scroll">
@@ -237,14 +273,14 @@ export const ActivityLog = React.memo(function ActivityLog({ entries, isOpen }: 
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {hand.entries.slice().sort(compareEntries).map((item) => {
+                          {hand.entries.map((item) => {
                             const event = item.event ? eventIcons[item.event] : { icon: <Info20Regular />, label: 'Activity' };
                             const tone = changeTone(item);
                             const rowClass = [tone && `activity-row-${tone}`, seen.fresh.has(item.id) && 'activity-row-new'].filter(Boolean).join(' ');
                             return (
                               <TableRow key={item.id} className={rowClass || undefined}>
                                 <TableCell>
-                                  <time dateTime={new Date(item.timestamp).toISOString()}>{new Date(item.timestamp).toLocaleTimeString('en-US')}</time>
+                                  <time dateTime={new Date(item.timestamp).toISOString()}>{timeFormat.format(item.timestamp)}</time>
                                 </TableCell>
                                 <TableCell><Text weight="semibold">{item.name || 'Game'}</Text></TableCell>
                                 <TableCell>
@@ -264,7 +300,7 @@ export const ActivityLog = React.memo(function ActivityLog({ entries, isOpen }: 
                       </Table>
                     </div>
                   </section>
-                ))}
+                )))}
             </div>
           </section>
         </div>

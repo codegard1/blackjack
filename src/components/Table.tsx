@@ -115,8 +115,11 @@ export const Table: React.FC = () => {
   const isComputerTurn = !!controller?.isNPC && gameStatus === GameStatus.InProgress;
 
   // Before the game starts, the seats the next game will use: the selected player, the chosen computer players and the dealer
-  const seats = seatsFor(profiles);
-  const pendingPlayers: IPlayer[] = seats.map((seat) => ({ ...playerDefaults, ...seat, stats: { ...playerDefaults.stats, ...seat.stats } }));
+  const seats = React.useMemo(() => seatsFor(profiles), [profiles]);
+  const pendingPlayers: IPlayer[] = React.useMemo(
+    () => seats.map((seat) => ({ ...playerDefaults, ...seat, stats: { ...playerDefaults.stats, ...seat.stats } })),
+    [seats],
+  );
 
   // The seats off the stage wait in the reverse of turn order, the dealer first: those still to play
   // above the stage, the next to play closest to it, and those that have played below it
@@ -131,7 +134,11 @@ export const Table: React.FC = () => {
   const waitingSeats = seatsOf(queues.waiting);
   const playedSeats = seatsOf(queues.played);
 
-  const selectSeat = React.useCallback((key: string) => setPin({ key, moment: pinMoment }), [pinMoment]);
+  const pinMomentRef = React.useRef(pinMoment);
+  React.useLayoutEffect(() => {
+    pinMomentRef.current = pinMoment;
+  }, [pinMoment]);
+  const selectSeat = React.useCallback((key: string) => setPin({ key, moment: pinMomentRef.current }), []);
 
   // A collapsed seat. During a game its chip brings the seat forward; before one it floats.
   const renderChip = (player: IPlayer, role: 'waiting' | 'played', index: number) => {

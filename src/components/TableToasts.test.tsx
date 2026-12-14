@@ -617,4 +617,17 @@ describe('notification toggles', () => {
     expect(result.current.isAnnouncingResults).toBe(false);
     expect(titles(result.current.toasts)).toEqual(['Chris busts!', 'Ogion busts!']);
   });
+
+  it('preserves the activityLog array reference while new entries are still hidden behind an active toast', () => {
+    const first = fourSeatBustGame();
+    const { result, rerender } = setup(first);
+
+    const chrisBust = hit(first, 'chris');
+    rerender({ state: chrisBust });
+    const sliceAfterChrisBust = result.current.activityLog;
+
+    const ogionBust = hit(chrisBust, 'ogion');
+    rerender({ state: ogionBust });
+    expect(result.current.activityLog).toBe(sliceAfterChrisBust);
+  });
 });

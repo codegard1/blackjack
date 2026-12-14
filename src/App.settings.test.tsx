@@ -266,6 +266,7 @@ it('toggles gameplay and pot notifications in Options while preserving the pot b
   expect(screen.getByRole('switch', { name: 'Pot notifications' })).not.toBeChecked();
   fireEvent.click(screen.getByRole('button', { name: 'Close options' }));
 
+  fireEvent.click(screen.getByRole('button', { name: 'Activity log' }));
   const log = () => within(document.getElementById('ActivityLogRoot') as HTMLElement);
 
   // Starting and wagering show no pot toast, while the log updates at once and tapping the pot still works
