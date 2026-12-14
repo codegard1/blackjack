@@ -64,8 +64,49 @@ const ActiveGame: React.FC = () => {
     setPlayersOpen(true);
   }, []);
 
-  // Persist game and player profiles so a reload resumes where the player left off
-  React.useEffect(() => saveGameState(gameState), [gameState]);
+  // Persist game and player profiles so a reload resumes where the player left off.
+  // Game persistence is debounced so rapid sequential dispatches coalesce into one
+  // localStorage write, while pagehide/visibilitychange/unmount flush pending writes.
+  const latestGameStateRef = React.useRef(gameState);
+  const hasMountedGameRef = React.useRef(false);
+  const gameSaveDirtyRef = React.useRef(false);
+  const gameSaveTimerRef = React.useRef<number | undefined>(undefined);
+  React.useEffect(() => {
+    latestGameStateRef.current = gameState;
+    if (!hasMountedGameRef.current) {
+      hasMountedGameRef.current = true;
+      return;
+    }
+    gameSaveDirtyRef.current = true;
+    window.clearTimeout(gameSaveTimerRef.current);
+    gameSaveTimerRef.current = window.setTimeout(() => {
+      gameSaveTimerRef.current = undefined;
+      if (gameSaveDirtyRef.current) {
+        gameSaveDirtyRef.current = false;
+        saveGameState(latestGameStateRef.current);
+      }
+    }, 250);
+  }, [gameState]);
+  React.useEffect(() => {
+    const flushGameSave = () => {
+      window.clearTimeout(gameSaveTimerRef.current);
+      gameSaveTimerRef.current = undefined;
+      if (gameSaveDirtyRef.current) {
+        gameSaveDirtyRef.current = false;
+        saveGameState(latestGameStateRef.current);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushGameSave();
+    };
+    window.addEventListener('pagehide', flushGameSave);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushGameSave);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      flushGameSave();
+    };
+  }, []);
   React.useEffect(() => saveProfiles(profiles), [profiles]);
   // and keep the profiles, settings and the game in step with the server, when there is one
   useProfileSync(profiles, profileDispatch);

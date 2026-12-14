@@ -130,6 +130,7 @@ it('defers table rules through a reload until Next hand', async () => {
   finishResults();
   fireEvent.click(screen.getByRole('button', { name: 'Next hand' }));
   await checkRules(2, '6:5', 'draws below 17 and on soft 17');
+  act(() => { vi.advanceTimersByTime(250); });
   const game = JSON.parse(localStorage.getItem(StoreName.GAMESTORE) ?? '{}');
   expect(game.tableRules).toEqual({ numberOfDecks: '2', dealerSoft17: 'hit', blackjackPayout: '6:5' });
   const players = JSON.parse(localStorage.getItem(StoreName.PLAYERSTORE) ?? '{}');

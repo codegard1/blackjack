@@ -60,10 +60,11 @@ describe('player controls', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Next hand' }));
 
-    expect(dispatch).toHaveBeenCalledWith({
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
       type: GameAction.Deal,
       tableRules: { numberOfDecks: '1', dealerSoft17: 'stand', blackjackPayout: '3:2' },
-    });
+      sitOut: { playerKey: 'chris', isSittingOut: false },
+    }));
   });
 
   it('offers the option to sit out between hands when computer players are available', () => {
@@ -98,11 +99,12 @@ describe('player controls', () => {
     expect(screen.getByRole('button', { name: 'Change players' })).toBeEnabled();
 
     fireEvent.click(sitOutBtn);
-    expect(dispatch).toHaveBeenCalledWith({ type: GameAction.SitOut, playerKey: 'chris', isSittingOut: true });
-    expect(dispatch).toHaveBeenCalledWith({
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
       type: GameAction.Deal,
       tableRules: { numberOfDecks: '1', dealerSoft17: 'stand', blackjackPayout: '3:2' },
-    });
+      sitOut: { playerKey: 'chris', isSittingOut: true },
+    }));
   });
 
   it('offers to rejoin the table or sit out another hand when currently sitting out', () => {
@@ -131,11 +133,12 @@ describe('player controls', () => {
     expect(screen.queryByRole('button', { name: 'Sit out' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Rejoin table' }));
-    expect(dispatch).toHaveBeenCalledWith({ type: GameAction.SitOut, playerKey: 'chris', isSittingOut: false });
-    expect(dispatch).toHaveBeenCalledWith({
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
       type: GameAction.Deal,
       tableRules: { numberOfDecks: '1', dealerSoft17: 'stand', blackjackPayout: '3:2' },
-    });
+      sitOut: { playerKey: 'chris', isSittingOut: false },
+    }));
   });
 
   it('triggers sit out with the O key shortcut and rejoin table with Enter or N key', () => {
@@ -159,7 +162,10 @@ describe('player controls', () => {
 
     // Press O to sit out
     fireEvent.keyDown(window, { key: 'o' });
-    expect(dispatch).toHaveBeenCalledWith({ type: GameAction.SitOut, playerKey: 'chris', isSittingOut: true });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: GameAction.Deal,
+      sitOut: { playerKey: 'chris', isSittingOut: true },
+    }));
 
     // Now state is sitting out
     state.playerStore = updatePlayer(state.playerStore, 'chris', (p) => ({ ...p, isSittingOut: true }));
@@ -174,7 +180,10 @@ describe('player controls', () => {
 
     // Press Enter to rejoin table
     fireEvent.keyDown(window, { key: 'Enter' });
-    expect(dispatch).toHaveBeenCalledWith({ type: GameAction.SitOut, playerKey: 'chris', isSittingOut: false });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: GameAction.Deal,
+      sitOut: { playerKey: 'chris', isSittingOut: false },
+    }));
   });
 
   it('enables gameplay on the human turn', () => {

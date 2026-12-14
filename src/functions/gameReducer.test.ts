@@ -2,7 +2,7 @@ import { gameDefaults } from '../context';
 import { GameAction, GameStatus } from '../enums';
 import { GameReducerAction } from '../interfaces';
 import { GameState, TableRules, defaultTableRules } from '../types';
-import { recordActivity } from './activity';
+import { MAX_LIVE_ACTIVITY, recordActivity } from './activity';
 import { buildCardKeys } from './cards';
 import {
   createDeck, getPlayerHand, getPlayerHands, getPlayerHandValue, updateHand, updateHandValue,
@@ -1569,5 +1569,48 @@ describe('session summary tracking', () => {
       balanceHistory: [1025],
     });
     expect(state.session?.seats.ogion).toBeDefined();
+  });
+});
+
+describe('no-op reference stability, folded Deal, and bounded activityLog', () => {
+  it('returns the exact same state reference on no-op actions', () => {
+    const anted = gameReducer(startDefaultGame(), { type: GameAction.EvaluateGame, now: 1000 });
+    expect(gameReducer(anted, { type: GameAction.EvaluateGame, now: 2000 })).toBe(anted);
+    expect(gameReducer(anted, { type: GameAction.Bet, playerKey: 'chris', betAmount: 999_999, now: 2000 })).toBe(anted);
+    expect(gameReducer(anted, { type: GameAction.SitOut, playerKey: 'chris', isSittingOut: false, now: 2000 })).toBe(anted);
+    expect(gameReducer(anted, { type: GameAction.Draw, playerKey: 'chris', numberOfCards: 0, now: 2000 })).toBe(anted);
+    expect(gameReducer(anted, { type: GameAction.RestoreGame, snapshot: { bogus: true }, now: 2000 })).toBe(anted);
+  });
+
+  it('applies roster and sitOut atomically inside Deal', () => {
+    let state = dealSeats(startDefaultGame(), [['Club_10', 'Diamond_10'], ['Spade_10', 'Heart_7']]);
+    state = stay(state, 'chris');
+    state = stay(state, 'dealer');
+    state = gameReducer(state, { type: GameAction.EvaluateGame });
+    expect(state.gameStatus).toBe(GameStatus.RoundOver);
+
+    const nextRoster = seatsFor({ ...defaultProfileState(), opponentIds: ['ogion'] });
+    const next = gameReducer(state, {
+      type: GameAction.Deal,
+      roster: { players: nextRoster },
+      sitOut: { playerKey: 'chris', isSittingOut: true },
+      seed: 12,
+    });
+    expect(next.round).toBe(2);
+    expect(allPlayers(next.playerStore).map((p) => p.key)).toEqual(['chris', 'ogion', 'dealer']);
+    expect(getPlayer(next.playerStore, 'chris')?.isSittingOut).toBe(true);
+    expect(getPlayerHand(next.deck, 'chris')?.cards).toHaveLength(0);
+    expect(getPlayerHand(next.deck, 'ogion')?.cards).toHaveLength(2);
+  });
+
+  it('caps the live activity log at MAX_LIVE_ACTIVITY while keeping entry ids monotonic', () => {
+    let state = startDefaultGame();
+    for (let i = 0; i < MAX_LIVE_ACTIVITY + 15; i += 1) {
+      state = recordActivity(state, 'Chris', `step ${i}`, 'draw');
+    }
+    expect(state.activityLog).toHaveLength(MAX_LIVE_ACTIVITY);
+    const ids = state.activityLog.map((entry) => entry.id);
+    expect(ids[0]).toBeGreaterThan(15);
+    expect(ids.at(-1)).toBe(ids[0] + MAX_LIVE_ACTIVITY - 1);
   });
 });

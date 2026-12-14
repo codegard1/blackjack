@@ -679,4 +679,36 @@ describe('seatTag', () => {
     expect(seatTag(dealer({ result: 'win' }), GameStatus.RoundOver)?.text).toBe('Dealer · 🏆 Winner');
     expect(seatTag(dealer({ result: 'push' }), GameStatus.RoundOver)?.text).toBe('Dealer · 🤝 Even');
   });
+
+  it('tracks pot contributions accurately even after the live activity log is trimmed', () => {
+    let state = gameReducer(createGameState(), { type: GameAction.NewGame, playerKeys: ['chris', 'dealer'], now: 1000, seed: 1 });
+    state = gameReducer(state, { type: GameAction.EvaluateGame, now: 2000, seed: 2 });
+    const fullEntries = Array.from({ length: 998 }, (_, idx) => ({
+      id: idx + 10,
+      sessionId: 1,
+      round: 1,
+      event: idx === 0 ? 'ante' as const : 'draw' as const,
+      timestamp: 3000 + idx,
+      name: 'Chris',
+      description: idx === 0 ? 'anted $25' : 'drew 1 card',
+      ...(idx === 0 ? { amount: -25 } : {}),
+    }));
+    const trimmedBeforeState = { ...state, activityLog: fullEntries };
+    const beforeSnap = snapshotGame(trimmedBeforeState);
+
+    const afterState = gameReducer(trimmedBeforeState, { type: GameAction.Bet, playerKey: 'chris', betAmount: 25, now: 5000 });
+    // After recordActivity trims to MAX_LIVE_ACTIVITY (1000), drop another head entry to simulate ongoing trimming
+    const trimmedAfterState = { ...afterState, activityLog: afterState.activityLog.slice(1) };
+    const afterSnap = snapshotGame(trimmedAfterState);
+
+    expect(afterSnap.totalPotContributions).toBe(25);
+    expect(diffAnnouncements(beforeSnap, afterSnap, true)).toEqual([{
+      title: 'Chris wagered $25',
+      subtitle: 'Pot: $50',
+      tone: 'brand',
+      category: 'pot',
+      kind: 'pot-contribution',
+      playerKey: 'chris',
+    }]);
+  });
 });

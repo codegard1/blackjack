@@ -23,7 +23,11 @@ type ActionPayloads = {
   /** Override a character's work task or toggle whether they return when ready */
   [GameAction.ConfigureWork]: { playerKey: PlayerKey; taskOverride?: WorkTaskId | null; allowReturn?: boolean };
   /** Deal two cards to every seat, starting the next round first if the last one is over */
-  [GameAction.Deal]: { tableRules?: TableRules };
+  [GameAction.Deal]: {
+    tableRules?: TableRules;
+    roster?: { players: IPlayerOptions[]; botAccounts?: Record<string, BotAccountState> };
+    sitOut?: { playerKey?: PlayerKey; isSittingOut: boolean };
+  };
   [GameAction.DoubleDown]: SeatMove;
   /** Draw cards, into a seat's hand when one is named */
   [GameAction.Draw]: SeatMove & { deckSide?: 'top' | 'bottom' | 'random'; numberOfCards?: number };

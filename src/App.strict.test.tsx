@@ -29,6 +29,7 @@ it('plays two hands under strict mode, which runs every reducer and effect twice
   vi.useFakeTimers();
   fireEvent.click(screen.getByRole('button', { name: 'Start game' }));
   fireEvent.click(screen.getByRole('button', { name: 'Deal' }));
+  act(() => { vi.advanceTimersByTime(250); });
 
   const players = (): SavedPlayer[] => Object.values(saved(StoreName.PLAYERSTORE).players);
   const hands = (): Record<string, SavedHand> => saved(StoreName.DECKSTORE).playerHands;
@@ -64,6 +65,7 @@ it('plays two hands under strict mode, which runs every reducer and effect twice
   expect(profile.stats.numberOfGamesPlayed).toBe(handsPlayed('chris'));
 
   fireEvent.click(nextHand()!);
+  act(() => { vi.advanceTimersByTime(250); });
   expect(saved(StoreName.GAMESTORE).round).toBe(2);
   expect(Object.values(hands()).map((hand) => hand.cards.length)).toEqual([2, 2, 2]);
   expect(log().filter((entry) => entry.description === 'Round 2 started')).toHaveLength(1);

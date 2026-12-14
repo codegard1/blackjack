@@ -160,23 +160,20 @@ export const ControlPanel: React.FC<IControlPanelProps> = (props) => {
   const canSitOut = hasAvailableBots;
 
   // The hand is over, so a roster change made during play takes effect before the next deal
-  const nextHand = () => {
-    gameDispatch({ type: GameAction.SetRoster, players: seatsFor(profiles), botAccounts: botAccountsFor(profiles) });
-    gameDispatch({ type: GameAction.SitOut, playerKey, isSittingOut: false });
-    deal();
+  const dealWithOptions = (isSittingOut: boolean) => {
+    gameDispatch({
+      type: GameAction.Deal,
+      tableRules: tableRulesFrom(settings),
+      roster: { players: seatsFor(profiles), botAccounts: botAccountsFor(profiles) },
+      sitOut: { playerKey, isSittingOut },
+    });
   };
 
-  const sitOut = () => {
-    gameDispatch({ type: GameAction.SetRoster, players: seatsFor(profiles), botAccounts: botAccountsFor(profiles) });
-    gameDispatch({ type: GameAction.SitOut, playerKey, isSittingOut: true });
-    deal();
-  };
+  const nextHand = () => dealWithOptions(false);
 
-  const rejoinTable = () => {
-    gameDispatch({ type: GameAction.SetRoster, players: seatsFor(profiles), botAccounts: botAccountsFor(profiles) });
-    gameDispatch({ type: GameAction.SitOut, playerKey, isSittingOut: false });
-    deal();
-  };
+  const sitOut = () => dealWithOptions(true);
+
+  const rejoinTable = () => dealWithOptions(false);
 
   React.useEffect(() => {
     if (hidden || npcFlag) return;
