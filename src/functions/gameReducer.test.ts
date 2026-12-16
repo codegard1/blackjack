@@ -60,7 +60,7 @@ describe('configurable table rules', () => {
     expect(new Set(state.deck.cardKeys).size).toBe(size);
     expect(state.deck.cardKeys).toEqual(buildCardKeys(Number(numberOfDecks)));
 
-    const threshold = 2 * 6 * Number(numberOfDecks);
+    const threshold = Math.max(2 * 6, Math.ceil(size * 0.25));
     state.deck = { ...state.deck, cardKeys: state.deck.cardKeys.slice(0, threshold) };
     state = gameReducer(state, { type: GameAction.NewRound });
     expect(state.deck.cardKeys.length).toBe(threshold);
@@ -746,6 +746,38 @@ describe('computer players', () => {
 
     expect(state.deck.cardKeys.length).toBe(52);
     expect(state.activityLog.some((entry) => entry.event === 'shuffle')).toBe(true);
+  });
+
+  it('uses a 25% cut-card threshold with a single-round seat floor in multi-deck shoes (#223)', () => {
+    // 6 seats in a 6-deck shoe (312 cards): cut card is at 78 remaining (75% penetration), not 6*6*6 = 216
+    const sixSeats = seatsFor({ ...defaultProfileState(), opponentIds: ['ogion', 'shevek', 'haber', 'genly-ai'] });
+    const sixDeckBase = gameReducer(createGameState(), {
+      type: GameAction.NewGame,
+      players: sixSeats,
+      tableRules: { ...defaultTableRules, numberOfDecks: '6' },
+      seed: 1,
+    });
+    expect(sixDeckBase.deck.cardKeys).toHaveLength(312);
+
+    const atCutCard = { ...sixDeckBase, deck: { ...sixDeckBase.deck, cardKeys: sixDeckBase.deck.cardKeys.slice(0, 78) } };
+    expect(reshuffleIfLow(atCutCard)).toBe(atCutCard);
+
+    const pastCutCard = { ...sixDeckBase, deck: { ...sixDeckBase.deck, cardKeys: sixDeckBase.deck.cardKeys.slice(0, 77) } };
+    const rebuilt = reshuffleIfLow(pastCutCard, () => 0.5);
+    expect(rebuilt.deck.cardKeys).toHaveLength(312);
+    expect(rebuilt.activityLog.at(-1)?.event).toBe('shuffle');
+
+    // 6 seats in a 2-deck shoe (104 cards): single-round floor (6 * 6 = 36) exceeds 25% (26)
+    const twoDeckBase = gameReducer(createGameState(), {
+      type: GameAction.NewGame,
+      players: sixSeats,
+      tableRules: { ...defaultTableRules, numberOfDecks: '2' },
+      seed: 2,
+    });
+    const atFloor = { ...twoDeckBase, deck: { ...twoDeckBase.deck, cardKeys: twoDeckBase.deck.cardKeys.slice(0, 36) } };
+    expect(reshuffleIfLow(atFloor)).toBe(atFloor);
+    const belowFloor = { ...twoDeckBase, deck: { ...twoDeckBase.deck, cardKeys: twoDeckBase.deck.cardKeys.slice(0, 35) } };
+    expect(reshuffleIfLow(belowFloor, () => 0.5).deck.cardKeys).toHaveLength(104);
   });
 
   it('reshuffles the cards not in play when the deck runs dry mid-round', () => {

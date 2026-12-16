@@ -898,9 +898,13 @@ export function refillDeck(state: GameState, rng: () => number = () => Math.rand
 
 /** Cards each seat may need in a round; the deck is rebuilt when fewer remain */
 const CARDS_PER_SEAT = 6;
+/** Standard cut-card fraction: rebuild the shoe once fewer than 25% of its cards remain */
+const CUT_CARD_REMAINING = 0.25;
+const CARDS_PER_DECK = 52;
 
 /**
- * Rebuild and shuffle the deck between rounds when it is running low.
+ * Rebuild and shuffle the deck between rounds when it reaches the cut card (~75% penetration)
+ * or cannot cover a full round for the seated players.
  * @param state - Current game state
  * @param rng - Random source for shuffling
  * @returns A new state with a fresh deck, or `state` unchanged if enough cards remain
@@ -908,7 +912,11 @@ const CARDS_PER_SEAT = 6;
 export function reshuffleIfLow(state: GameState, rng: () => number = () => Math.random()): GameState {
   const players = allPlayers(state.playerStore);
   const numberOfDecks = Number(state.tableRules.numberOfDecks);
-  if (state.deck.cardKeys.length >= players.length * CARDS_PER_SEAT * numberOfDecks) return state;
+  const cutCardThreshold = Math.max(
+    players.length * CARDS_PER_SEAT,
+    Math.ceil(CARDS_PER_DECK * numberOfDecks * CUT_CARD_REMAINING),
+  );
+  if (state.deck.cardKeys.length >= cutCardThreshold) return state;
   return recordActivity({
     ...state,
     deck: syncDeckHands(createDeck(numberOfDecks, rng), players.map((player) => player.key)),
