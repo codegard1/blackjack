@@ -22,6 +22,7 @@ export * from './remote';
 export * from './useRemoteSync';
 export * from './useProfileSync';
 export * from './useGameSync';
+export * from './useNetlifyAuth';
 export * from './useTabLock';
 export * from './useSettingSync';
 export * from './pot';

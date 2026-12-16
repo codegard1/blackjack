@@ -36,7 +36,7 @@ Run `npm test` for the test suite (`npm run test:coverage` also measures coverag
 #### Documentation
 * [Characters](docs/characters.md) — computer player personalities, Le Guin-inspired jobs, pixel-art portraits, and history simulation
 * [Table Behavior and Features](docs/table-behavior.md) — PWA/offline support, strategy hints, appearance settings, layout, pot, and notifications
-* [Cloud Sync](docs/cloud-sync.md) — MongoDB Atlas, Netlify Functions, Google Sign-In, and local/Atlas setup
+* [Cloud Sync](docs/cloud-sync.md) — MongoDB Atlas, Netlify Functions, Netlify Identity, and local/Atlas setup
 
 #### Wish List
 * Flip newly dealt cards as they land

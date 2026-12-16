@@ -13,4 +13,4 @@ export * from './Table';
 export * from './TableToasts';
 export * from './CharacterPortrait';
 export * from './BalanceChart';
-export * from './GoogleAccountSection';
+export * from './NetlifyAccountSection';

@@ -4,13 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { settingDefaults } from '../context';
 import { SettingsState } from '../types';
 import { toRemoteSettings } from './persistence';
-import { loadSyncState, saveSyncState, signInWithGoogle } from './remote';
+import { claimNetlifyOwner, loadSyncState, saveSyncState } from './remote';
 import { SYNC_DEBOUNCE_MS } from './useRemoteSync';
 import { settingReducer } from './settingReducer';
 import { useSettingSync } from './useSettingSync';
 
 const OWNER = 'browser:3b2e6c1e-4f55-4a9e-9c1a-1d2e3f4a5b6c.c2lnbmVkLWJ5LXRoZS1zZXJ2ZXItZm9yLXRlc3RzLTAx';
-const GOOGLE_OWNER = 'google:107691503500061507151.c2lnbmVkLWJ5LXRoZS1zZXJ2ZXItZm9yLXRlc3RzLTAx';
+const NETLIFY_OWNER = 'netlify:550e8400-e29b-41d4-a716-446655440000.c2lnbmVkLWJ5LXRoZS1zZXJ2ZXItZm9yLXRlc3RzLTAx';
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
@@ -91,7 +91,7 @@ describe('useSettingSync', () => {
     expect(sent).not.toHaveProperty('isOptionsPanelVisible');
   });
 
-  it('loads the Google account settings when signing in', async () => {
+  it('loads the Netlify account settings when signing in', async () => {
     saveSyncState({ ownerId: OWNER, syncedAt: { profiles: 0, game: 0, settings: 5 } });
     const accountSettings: SettingsState = {
       ...settingDefaults,
@@ -104,16 +104,16 @@ describe('useSettingSync', () => {
     const fetch = vi.fn()
       // 1. Initial anonymous GET /api/settings
       .mockResolvedValueOnce(jsonResponse({ settings: toRemoteSettings(settingDefaults), updatedAt: 10 }))
-      // 2. POST /api/owner for Google sign-in
-      .mockResolvedValueOnce(jsonResponse({ ownerId: GOOGLE_OWNER, user }, 200))
-      // 3. GET /api/settings for Google ownerId
+      // 2. POST /api/owner for Netlify sign-in
+      .mockResolvedValueOnce(jsonResponse({ ownerId: NETLIFY_OWNER, user }, 200))
+      // 3. GET /api/settings for Netlify ownerId
       .mockResolvedValueOnce(jsonResponse({ settings: toRemoteSettings(accountSettings), updatedAt: 100 }));
 
     const { result } = renderSync(settingDefaults, fetch);
     await flush();
 
     await act(async () => {
-      await signInWithGoogle('google.jwt.token');
+      await claimNetlifyOwner();
     });
     await flush();
     await flush();
@@ -122,25 +122,25 @@ describe('useSettingSync', () => {
     expect(loadSyncState().syncedAt.settings).toBe(100);
   });
 
-  it('pushes local settings to the Google account on first sign-in when none are saved yet', async () => {
+  it('pushes local settings to the Netlify account on first sign-in when none are saved yet', async () => {
     saveSyncState({ ownerId: OWNER, syncedAt: { profiles: 0, game: 0, settings: 5 } });
     const local: SettingsState = { ...settingDefaults, themeMode: 'dark', queueSide: 'right' };
     const user = { name: 'Chris Odegard', email: 'chris@example.com' };
     const fetch = vi.fn()
       // 1. Initial anonymous GET /api/settings
       .mockResolvedValueOnce(jsonResponse({ settings: toRemoteSettings(local), updatedAt: 10 }))
-      // 2. POST /api/owner for Google sign-in
-      .mockResolvedValueOnce(jsonResponse({ ownerId: GOOGLE_OWNER, user }, 200))
-      // 3. GET /api/settings for Google ownerId (not found yet)
+      // 2. POST /api/owner for Netlify sign-in
+      .mockResolvedValueOnce(jsonResponse({ ownerId: NETLIFY_OWNER, user }, 200))
+      // 3. GET /api/settings for Netlify ownerId (not found yet)
       .mockResolvedValueOnce(jsonResponse({ error: 'Not found.' }, 404))
-      // 4. PUT /api/settings under Google ownerId
+      // 4. PUT /api/settings under Netlify ownerId
       .mockResolvedValueOnce(jsonResponse({ updatedAt: 105 }));
 
     renderSync(local, fetch);
     await flush();
 
     await act(async () => {
-      await signInWithGoogle('google.jwt.token');
+      await claimNetlifyOwner();
     });
     await flush();
     await flush();
@@ -149,7 +149,7 @@ describe('useSettingSync', () => {
     expect(fetch.mock.calls[3][0]).toBe('/api/settings');
     expect(fetch.mock.calls[3][1]).toMatchObject({
       method: 'PUT',
-      headers: expect.objectContaining({ Authorization: `Bearer ${GOOGLE_OWNER}` }),
+      headers: expect.objectContaining({ Authorization: `Bearer ${NETLIFY_OWNER}` }),
     });
     expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({ settings: toRemoteSettings(local) });
     expect(loadSyncState().syncedAt.settings).toBe(105);

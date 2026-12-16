@@ -42,7 +42,7 @@ import { IPlayersDialogProps } from '../interfaces/IPlayersDialogProps';
 import { isWorkTaskId } from '../types';
 import { BalanceChart } from './BalanceChart';
 import { CharacterPortrait } from './CharacterPortrait';
-import { GoogleAccountSection } from './GoogleAccountSection';
+import { NetlifyAccountSection } from './NetlifyAccountSection';
 
 const CharacterDialog = React.lazy(() => import('./CharacterCard').then((m) => ({ default: m.CharacterDialog })));
 
@@ -152,7 +152,7 @@ const STAT_HEADINGS = ['Player', 'Hands', 'Won', 'Lost', 'Pushed', 'Win rate', '
 export const PlayersDialog: React.FC<IPlayersDialogProps> = (props) => {
 
   // Props
-  const { open, onOpenChange } = props;
+  const { open, onOpenChange, passwordRecovery, onPasswordRecoveryDone } = props;
   const styles = useStyles();
   const community = useCommunityStats();
 
@@ -253,7 +253,10 @@ export const PlayersDialog: React.FC<IPlayersDialogProps> = (props) => {
               );
             })() : (
               <>
-            <GoogleAccountSection />
+            <NetlifyAccountSection
+              passwordRecovery={passwordRecovery}
+              onPasswordRecoveryDone={onPasswordRecoveryDone}
+            />
 
             <section aria-labelledby="players-select-heading">
               <Text as="h3" id="players-select-heading" weight="semibold">Playing as</Text>
