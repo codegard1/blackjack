@@ -1,5 +1,6 @@
 import historyFile from "../data/characterHistory.json";
-import { MAX_BALANCE_HISTORY, PlayerStats } from "../types";
+import { CommunityStats, MAX_BALANCE_HISTORY, PlayerStats } from "../types";
+import { withCommunity } from "./community";
 
 export type CharacterHistory = {
   seed: number;
@@ -49,4 +50,15 @@ export function withBalanceHistory(id: string, localHistory: number[]): number[]
   const history = CHARACTER_HISTORY.balanceHistory?.[id];
   if (!history || history.length === 0) return localHistory;
   return [...history, ...localHistory].slice(-MAX_BALANCE_HISTORY);
+}
+
+/** A character's full record: simulated history, every table's play, and this table's newest hands */
+export function characterRecord(id: string, stats: PlayerStats, community: CommunityStats): PlayerStats {
+  return withHistory(id, withCommunity(id, stats, community));
+}
+
+/** Hands in a character's record that were not played at this table */
+export function roundsElsewhere(id: string, stats: PlayerStats, community: CommunityStats): number {
+  const total = withCommunity(id, stats, community).numberOfGamesPlayed + historyRounds(id);
+  return Math.max(0, total - (stats.numberOfGamesPlayed ?? 0));
 }

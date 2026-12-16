@@ -364,3 +364,26 @@ it('forgets a pinned seat and an open pot breakdown when the game is reset and s
   expect(pot()).toHaveAttribute('aria-expanded', 'false');
   expect(container.querySelector('.table-toasts-pot')).not.toHaveTextContent('Chris: $');
 });
+
+it('debounces localStorage game writes across rapid dispatches and flushes on pagehide', () => {
+  vi.useFakeTimers();
+  const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+  render(<App />);
+  setItemSpy.mockClear();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Start game' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Deal' }));
+
+  const gameWritesBeforeDebounce = () => setItemSpy.mock.calls.filter(([key]) => key === 'GAMESTORE').length;
+  expect(gameWritesBeforeDebounce()).toBe(0);
+
+  act(() => { vi.advanceTimersByTime(250); });
+  expect(gameWritesBeforeDebounce()).toBe(1);
+
+  setItemSpy.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+  expect(gameWritesBeforeDebounce()).toBe(0);
+
+  act(() => { window.dispatchEvent(new Event('pagehide')); });
+  expect(gameWritesBeforeDebounce()).toBe(1);
+});

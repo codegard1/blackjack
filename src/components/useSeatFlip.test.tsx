@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COLLAPSE_MS, EXPAND_MS, SHIFT_MS, useSeatFlip } from './useSeatFlip';
 
 /** a board with one focused seat and one rail slot per key */
-const Board: React.FC<{ focus: string; keys: string[] }> = ({ focus, keys }) => {
+const Board: React.FC<{ focus: string; keys: string[]; layoutKey?: string }> = ({ focus, keys, layoutKey }) => {
   const ref = React.useRef<HTMLDivElement>(null);
-  useSeatFlip(ref);
+  useSeatFlip(ref, layoutKey);
   return (
     <div ref={ref}>
       {keys.map((key) => (
@@ -77,5 +77,33 @@ describe('useSeatFlip', () => {
     const { rerender } = render(<Board focus="chris" keys={['chris', 'dealer']} />);
     rerender(<Board focus="chris" keys={['chris', 'dealer']} />);
     expect(animate).not.toHaveBeenCalled();
+  });
+
+  it('skips DOM offset reads when layoutKey is unchanged and measures again when layoutKey changes', () => {
+    const offsetLeftSpy = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get');
+    const { rerender } = render(<Board focus="chris" keys={['chris', 'dealer']} layoutKey="k1" />);
+    const initialReads = offsetLeftSpy.mock.calls.length;
+    expect(initialReads).toBeGreaterThan(0);
+
+    rerender(<Board focus="chris" keys={['chris', 'dealer']} layoutKey="k1" />);
+    expect(offsetLeftSpy.mock.calls.length).toBe(initialReads);
+    expect(animate).not.toHaveBeenCalled();
+
+    rerender(<Board focus="dealer" keys={['chris', 'dealer']} layoutKey="k2" />);
+    expect(offsetLeftSpy.mock.calls.length).toBeGreaterThan(initialReads);
+    expect(animate).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancels in-flight animations before starting a new FLIP animation', () => {
+    const cancel = vi.fn();
+    (HTMLElement.prototype as unknown as { getAnimations: () => { cancel: () => void }[] }).getAnimations = () => [{ cancel }];
+    try {
+      const { rerender } = render(<Board focus="chris" keys={['chris', 'dealer']} />);
+      rerender(<Board focus="dealer" keys={['chris', 'dealer']} />);
+      expect(cancel).toHaveBeenCalledTimes(2);
+      expect(animate).toHaveBeenCalledTimes(2);
+    } finally {
+      delete (HTMLElement.prototype as unknown as { getAnimations?: unknown }).getAnimations;
+    }
   });
 });

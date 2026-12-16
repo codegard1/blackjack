@@ -64,7 +64,11 @@ export default defineConfig(({ command, mode }) => {
           codeSplitting: {
             groups: [
               { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 2 },
-              { name: 'fluent', test: /node_modules[\\/](@fluentui|@griffel|tabster|keyborg|@floating-ui|@swc)[\\/]/, priority: 1 },
+              {
+                name: 'fluent-core',
+                test: /node_modules[\\/](@griffel|tabster|keyborg|@floating-ui|@swc|@fluentui[\\/]react-(theme|provider|shared-contexts|utilities|jsx-runtime|positioning|portal|motion))[\\/]/,
+                priority: 1,
+              },
             ],
           },
         },

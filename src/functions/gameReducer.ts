@@ -71,7 +71,9 @@ export function gameReducer(state: GameState, action: GameReducerAction): GameSt
   // so the same action gives the same result. Without them the clock and Math.random are used.
   const rng = action.seed !== undefined ? seededRandom(action.seed) : () => Math.random();
   const lastWriteTime = new Date(action.now ?? Date.now()).toISOString();
-  return applyAction({ ...state, lastWriteTime }, action, rng);
+  const stamped = state.lastWriteTime === lastWriteTime ? state : { ...state, lastWriteTime };
+  const next = applyAction(stamped, action, rng);
+  return next === stamped ? state : next;
 }
 
 /**
@@ -294,6 +296,7 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
       const player = getPlayer(state.playerStore, key);
       if (!player) return state;
       const isSittingOut = action.isSittingOut !== undefined ? action.isSittingOut : true;
+      if (!!player.isSittingOut === isSittingOut) return state;
       return {
         ...state,
         playerStore: updatePlayer(state.playerStore, key, (p) => ({ ...p, isSittingOut })),
@@ -346,10 +349,17 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
     }
 
     case GameAction.Deal: {
-      const hasCardsInHands = allPlayers(state.playerStore).some((player) => getPlayerHands(state.deck, player.key).some((hand) => hand.cards.length));
-      let next = hasCardsInHands || state.gameStatus >= GameStatus.RoundOver
-        ? applyAction(state, { type: GameAction.NewRound, tableRules: action.tableRules }, rng)
-        : state;
+      let next = state;
+      if (action.roster) {
+        next = applyAction(next, { type: GameAction.SetRoster, ...action.roster }, rng);
+      }
+      if (action.sitOut) {
+        next = applyAction(next, { type: GameAction.SitOut, ...action.sitOut }, rng);
+      }
+      const hasCardsInHands = allPlayers(next.playerStore).some((player) => getPlayerHands(next.deck, player.key).some((hand) => hand.cards.length));
+      if (hasCardsInHands || next.gameStatus >= GameStatus.RoundOver) {
+        next = applyAction(next, { type: GameAction.NewRound, tableRules: action.tableRules }, rng);
+      }
       if (playerCount(next.playerStore) === 0) return next;
       const dealtKeys = seatOrder(next).filter((key) => !getPlayer(next.playerStore, key)?.isSittingOut);
       next = {

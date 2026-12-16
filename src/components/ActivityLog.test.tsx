@@ -239,6 +239,20 @@ describe('activity log', () => {
     expect(screen.getByRole('table', { name: 'Session 3 activity' })).toBeInTheDocument();
     expect(screen.getByLabelText('Activity')).toBeInTheDocument();
   });
+
+  it('defers rendering table rows while closed and unmounts them after the close transition', () => {
+    vi.useFakeTimers();
+    renderLog(entries, { isActivityLogVisible: false });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Activity log' }));
+    expect(screen.getByRole('table', { name: 'Hand 1 activity' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Activity log' }));
+    expect(document.querySelector('table[aria-label="Hand 1 activity"]')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(ACTIVITY_DRAWER_MS));
+    expect(document.querySelector('table[aria-label="Hand 1 activity"]')).not.toBeInTheDocument();
+  });
 });
 
 describe('groupByHand', () => {

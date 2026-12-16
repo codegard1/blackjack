@@ -18,6 +18,23 @@ export function isHoleCardHidden(player: IPlayer | undefined, isDealerHandVisibl
   return isDealer(player) && !isDealerHandVisible && !isRoundOver(gameStatus);
 }
 
+const STATUS_BLACKJACK: SeatStatus = { text: '✨ Blackjack', color: 'success', appearance: 'tint' };
+const STATUS_READY_TO_RETURN: SeatStatus = { text: 'Ready to return', color: 'informative', appearance: 'tint' };
+const STATUS_SITTING_OUT: SeatStatus = { text: 'Sitting out', color: 'subtle', appearance: 'tint' };
+const STATUS_WINNER: SeatStatus = { text: '🏆 Winner', color: 'success', appearance: 'tint' };
+const STATUS_BUSTED: SeatStatus = { text: '💥 Busted', color: 'danger', appearance: 'tint' };
+const STATUS_LOSER: SeatStatus = { text: '💔 Loser', color: 'danger', appearance: 'tint' };
+const STATUS_EVEN: SeatStatus = { text: '🤝 Even', color: 'informative', appearance: 'tint' };
+const STATUS_PUSH: SeatStatus = { text: '🤝 Push', color: 'informative', appearance: 'tint' };
+const STATUS_PLAYING: SeatStatus = { text: 'Playing', color: 'brand', appearance: 'filled' };
+const STATUS_YOUR_TURN: SeatStatus = { text: 'Your turn', color: 'brand', appearance: 'filled' };
+const STATUS_STANDING: SeatStatus = { text: 'Standing', color: 'subtle', appearance: 'tint' };
+const STATUS_DEALER_INIT: SeatStatus = { text: 'Dealer', color: 'subtle', appearance: 'tint' };
+const STATUS_DEALER_WAITING: SeatStatus = { text: 'Dealer · Waiting', color: 'subtle', appearance: 'tint' };
+
+const awayStatusCache = new Map<string, SeatStatus>();
+const dealerTagCache = new Map<SeatStatus, SeatStatus>();
+
 /**
  * The tag on a collapsed seat's chip: its status, or nothing. The dealer's tag also says what
  * the dealer is, since its chip has no heading: just "Dealer" before a game, then "Dealer ·
@@ -26,8 +43,13 @@ export function isHoleCardHidden(player: IPlayer | undefined, isDealerHandVisibl
 export function seatTag(player: IPlayer, gameStatus: GameStatus): SeatStatus | undefined {
   const status = seatStatus(player, gameStatus);
   if (!isDealer(player)) return status;
-  if (status) return { ...status, text: `Dealer · ${status.text}` };
-  return { text: gameStatus === GameStatus.Init ? 'Dealer' : 'Dealer · Waiting', color: 'subtle', appearance: 'tint' };
+  if (!status) return gameStatus === GameStatus.Init ? STATUS_DEALER_INIT : STATUS_DEALER_WAITING;
+  let cached = dealerTagCache.get(status);
+  if (!cached) {
+    cached = { ...status, text: `Dealer · ${status.text}` };
+    dealerTagCache.set(status, cached);
+  }
+  return cached;
 }
 
 /** True when the player came out ahead in the settled round */
@@ -49,15 +71,22 @@ export function seatStatus(player: IPlayer, gameStatus: GameStatus): SeatStatus 
   const roundOver = isRoundOver(gameStatus);
   const isActive = !!player.turn && !roundOver;
 
-  if (player.result === 'blackjack' || (player.result === 'win' && player.isBlackjack)) return { text: '✨ Blackjack', color: 'success', appearance: 'tint' };
-  if (player.isReadyToReturn) return { text: 'Ready to return', color: 'informative', appearance: 'tint' };
-  if (player.awayTask) return { text: `Away: ${getWorkTask(player.awayTask).shortLabel}`, color: 'subtle', appearance: 'tint' };
-  if (player.isSittingOut) return { text: 'Sitting out', color: 'subtle', appearance: 'tint' };
-  if (roundOver && player.result === 'win') return { text: '🏆 Winner', color: 'success', appearance: 'tint' };
-  if (roundOver && player.result === 'loss') return { text: player.isBusted ? '💥 Busted' : '💔 Loser', color: 'danger', appearance: 'tint' };
-  if (roundOver && player.result === 'push') return { text: isDealer(player) ? '🤝 Even' : '🤝 Push', color: 'informative', appearance: 'tint' };
-  if (player.isBusted) return { text: '💥 Busted', color: 'danger', appearance: 'tint' };
-  if (isActive) return { text: player.isNPC ? 'Playing' : 'Your turn', color: 'brand', appearance: 'filled' };
-  if (player.isStaying && !roundOver) return { text: 'Standing', color: 'subtle', appearance: 'tint' };
+  if (player.result === 'blackjack' || (player.result === 'win' && player.isBlackjack)) return STATUS_BLACKJACK;
+  if (player.isReadyToReturn) return STATUS_READY_TO_RETURN;
+  if (player.awayTask) {
+    let cached = awayStatusCache.get(player.awayTask);
+    if (!cached) {
+      cached = { text: `Away: ${getWorkTask(player.awayTask).shortLabel}`, color: 'subtle', appearance: 'tint' };
+      awayStatusCache.set(player.awayTask, cached);
+    }
+    return cached;
+  }
+  if (player.isSittingOut) return STATUS_SITTING_OUT;
+  if (roundOver && player.result === 'win') return STATUS_WINNER;
+  if (roundOver && player.result === 'loss') return player.isBusted ? STATUS_BUSTED : STATUS_LOSER;
+  if (roundOver && player.result === 'push') return isDealer(player) ? STATUS_EVEN : STATUS_PUSH;
+  if (player.isBusted) return STATUS_BUSTED;
+  if (isActive) return player.isNPC ? STATUS_PLAYING : STATUS_YOUR_TURN;
+  if (player.isStaying && !roundOver) return STATUS_STANDING;
   return undefined;
 }

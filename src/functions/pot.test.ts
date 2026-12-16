@@ -33,4 +33,23 @@ describe('potBreakdown', () => {
     const names = potBreakdown(game).map((share) => share.name);
     expect(new Set(names).size).toBe(names.length);
   });
+
+  it('ignores earlier rounds and preserves first-contribution order in the current round', () => {
+    const round1 = wager(started());
+    const dealerName = round1.playerStore.players.dealer.title;
+    const round2 = {
+      ...round1,
+      round: 2,
+      activityLog: [
+        ...round1.activityLog,
+        { id: 100, sessionId: 1, round: 2, event: 'ante' as const, timestamp: 1, name: dealerName, description: 'anted $25', amount: -25 },
+        { id: 101, sessionId: 1, round: 2, event: 'bet' as const, timestamp: 2, name: 'Chris', description: 'wagered $50', amount: -50 },
+        { id: 102, sessionId: 1, round: 2, event: 'bet' as const, timestamp: 3, name: dealerName, description: 'wagered $25', amount: -25 },
+      ],
+    };
+    expect(potBreakdown(round2)).toEqual([
+      { name: dealerName, amount: 50, playerKey: 'dealer' },
+      { name: 'Chris', amount: 50, playerKey: 'chris' },
+    ]);
+  });
 });

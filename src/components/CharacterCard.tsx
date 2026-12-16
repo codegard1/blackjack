@@ -17,8 +17,8 @@ import {
 
 import { Character, CharacterStatKey, NAME_CREDIT, STAT_LABELS, isBotId } from '../characters';
 import { formatCount, formatNet } from '../functions/format';
-import { characterRecord, roundsElsewhere, useCommunityStats } from '../functions/community';
-import { withBalanceHistory } from '../functions/history';
+import { useCommunityStats } from '../functions/community';
+import { characterRecord, roundsElsewhere, withBalanceHistory } from '../functions/history';
 import { summarizeStats } from '../functions/profiles';
 import { describeCharacterWork, returnThreshold } from '../functions/work';
 import { BotAccountState, PlayerStats } from '../types';

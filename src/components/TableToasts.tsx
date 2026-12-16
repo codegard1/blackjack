@@ -28,6 +28,7 @@ export const TOAST_MAX_LINES = 3;
 export const TOAST_POT_MAX_LINES = 1;
 /** how long after a line arrives the activity log entries recorded by the same change appear */
 export const TOAST_REVEAL_MS = 2000;
+const EMPTY_ACTIVITY_LOG: ActivityLogEntry[] = [];
 /**
  * How long a seat's result holds the newest place before the next may arrive, longer than
  * other notices so each seat's chip has time to pulse as its result is told. It is also how
@@ -398,10 +399,28 @@ export function useTableToasts(
     }
   }, [gameState, revealDealerTotal, present]);
 
-  const activityLog = React.useMemo(
-    () => gameState.activityLog.filter((entry) => entry.id <= revealedId),
-    [gameState.activityLog, revealedId],
-  );
+  const [revealedSlice, setRevealedSlice] = React.useState<{
+    firstId: number;
+    lastId: number;
+    length: number;
+    entries: ActivityLogEntry[];
+  }>({ firstId: 0, lastId: 0, length: 0, entries: EMPTY_ACTIVITY_LOG });
+
+  const all = gameState.activityLog;
+  let end = all.length;
+  while (end > 0 && all[end - 1].id > revealedId) {
+    end -= 1;
+  }
+  const firstId = end > 0 ? all[0].id : 0;
+  const lastId = end > 0 ? all[end - 1].id : 0;
+  const sliceChanged = revealedSlice.length !== end || revealedSlice.firstId !== firstId || revealedSlice.lastId !== lastId;
+  const nextEntries = sliceChanged
+    ? (end === 0 ? EMPTY_ACTIVITY_LOG : end === all.length ? all : all.slice(0, end))
+    : revealedSlice.entries;
+  if (sliceChanged) {
+    setRevealedSlice({ firstId, lastId, length: end, entries: nextEntries });
+  }
+  const activityLog = nextEntries;
 
   return { toasts: shown, activityLog, isBacklogged: waiting > 0, focus, isAnnouncingResults: announcing > 0 };
 }
