@@ -223,6 +223,32 @@ describe('activity log', () => {
     expect(liveRegion).not.toHaveTextContent('wagered $25');
   });
 
+  it('skips live announcements for events already announced by enabled TableToasts (#241)', () => {
+    const renderDedup = (log: ActivityLogEntry[], gameplay = true, pot = true) => (
+      <SettingContext.Provider value={{ ...settingDefaults, isActivityLogVisible: true }}>
+        <ActivityLog entries={log} isOpen isGameplayToastsEnabled={gameplay} isPotToastsEnabled={pot} />
+      </SettingContext.Provider>
+    );
+    const { rerender } = render(renderDedup(entries));
+    const liveRegion = screen.getByRole('status');
+    expect(liveRegion).toBeEmptyDOMElement();
+
+    // Wager and win are covered by enabled pot and gameplay toasts; stay is not toasted so it announces once
+    const wagerEntry: ActivityLogEntry = { id: 6, sessionId: 1, round: 2, event: 'bet', timestamp: 6000, name: 'Chris', description: 'wagered $25', amount: -25 };
+    const winEntry: ActivityLogEntry = { id: 7, sessionId: 1, round: 2, event: 'win', timestamp: 7000, name: 'Chris', description: 'won $25', amount: 50 };
+    const stayEntry: ActivityLogEntry = { id: 8, sessionId: 1, round: 2, event: 'stay', timestamp: 8000, name: 'Chris', description: 'stayed' };
+    rerender(renderDedup([...entries, wagerEntry, winEntry]));
+    expect(liveRegion).toBeEmptyDOMElement();
+
+    rerender(renderDedup([...entries, wagerEntry, winEntry, stayEntry]));
+    expect(liveRegion).toHaveTextContent('Chris: stayed');
+
+    // When pot toasts are disabled, pot entries fall back to the ActivityLog live region
+    const secondWager: ActivityLogEntry = { id: 9, sessionId: 1, round: 2, event: 'bet', timestamp: 9000, name: 'Chris', description: 'wagered $50', amount: -50 };
+    rerender(renderDedup([...entries, wagerEntry, winEntry, stayEntry, secondWager], true, false));
+    expect(liveRegion).toHaveTextContent('Chris: wagered $50');
+  });
+
   it('treats a cleared log as a fresh start', () => {
     const { rerender } = renderLog();
     rerender(logElement([], {}));

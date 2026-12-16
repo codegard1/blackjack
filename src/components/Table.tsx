@@ -311,7 +311,7 @@ export const Table: React.FC = () => {
     <PotAnimationContext.Provider value={potMotion.isBusy || holeCardFlip.isBusy || isAnnouncingResults}>
       <div className="table-shell">
         {/* the board's bottom corners square off while the drawer is attached to them */}
-        <main ref={boardRef} className="table-board" style={{ animation: 'table-enter 180ms ease-out', backgroundColor: tokens.colorNeutralBackground1, color: tokens.colorNeutralForeground1, borderRadius: activityDrawer.isOpen ? `${tokens.borderRadiusLarge} ${tokens.borderRadiusLarge} 0 0` : tokens.borderRadiusLarge, boxShadow: tokens.shadow16, display: 'flex', flexDirection: 'column' }}>
+        <main ref={boardRef} className="table-board" style={{ backgroundColor: tokens.colorNeutralBackground1, color: tokens.colorNeutralForeground1, borderRadius: activityDrawer.isOpen ? `${tokens.borderRadiusLarge} ${tokens.borderRadiusLarge} 0 0` : tokens.borderRadiusLarge, boxShadow: tokens.shadow16, display: 'flex', flexDirection: 'column' }}>
           <TableField
             isStarted={isStarted}
             queueSide={settings.queueSide}
@@ -353,7 +353,12 @@ export const Table: React.FC = () => {
             <ActivityLogToggle isOpen={activityDrawer.isOpen} onToggle={activityDrawer.toggle} />
           </div>
         </main>
-        <ActivityLog entries={activityLog} isOpen={activityDrawer.isOpen} />
+        <ActivityLog
+          entries={activityLog}
+          isOpen={activityDrawer.isOpen}
+          isGameplayToastsEnabled={settings.isGameplayToastsEnabled}
+          isPotToastsEnabled={settings.isPotToastsEnabled}
+        />
       </div>
     </PotAnimationContext.Provider>
   );

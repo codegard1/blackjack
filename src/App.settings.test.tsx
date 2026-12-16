@@ -176,7 +176,12 @@ it('shows the app name in the header and opens the About dialog', () => {
 
   expect(screen.getByRole('heading', { level: 1, name: "Chris's Blackjack" })).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: 'About' }));
+  const aboutButton = screen.getByRole('button', { name: 'About' });
+  const settingsButton = screen.getByRole('button', { name: 'Settings' });
+  expect(aboutButton).toHaveAttribute('aria-haspopup', 'dialog');
+  expect(settingsButton).toHaveAttribute('aria-haspopup', 'dialog');
+
+  fireEvent.click(aboutButton);
   const dialog = screen.getByRole('dialog', { name: "About Chris's Blackjack" });
   expect(dialog).toHaveTextContent(/Version \d/);
   expect(dialog).toHaveTextContent('Chris Odegard');

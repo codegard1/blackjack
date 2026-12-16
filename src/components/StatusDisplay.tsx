@@ -24,8 +24,9 @@ export const StatusDisplay: React.FC<IStatusDisplayProps> = (props) => {
     ['Net', formatNet(summary.net)],
   ] as const;
 
-  const labelId = `${props.player.title}-statsCalloutLabel`;
-  const descriptionId = `${props.player.title}-statsCalloutDescription`;
+  const uid = React.useId();
+  const labelId = `${uid}-statsCalloutLabel`;
+  const descriptionId = `${uid}-statsCalloutDescription`;
 
   return (
     <Popover open={isCalloutVisible} onOpenChange={(_, data) => setCalloutVisible(data.open)}>

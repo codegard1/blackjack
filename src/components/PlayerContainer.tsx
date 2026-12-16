@@ -165,8 +165,6 @@ export const PlayerContainer: React.FC<IPlayerContainerProps> = React.memo((prop
   const isAwaitingDeal = !player.isNPC && !isRoundDealt && gameStatus < GameStatus.RoundOver
     && playerState.currentPlayerKey === playerKey;
 
-  const id = `DeckCalloutTarget-${player.title}`;
-
   // State
   const [isCharacterOpen, setCharacterOpen] = React.useState(false);
   const [hasOpenedCharacter, setHasOpenedCharacter] = React.useState(false);
@@ -228,7 +226,7 @@ export const PlayerContainer: React.FC<IPlayerContainerProps> = React.memo((prop
       )}
 
       <div className={styles.body}>
-        <div id={id} className="player-hand">
+        <div className="player-hand">
           <div className={styles.hands}>
             {hands.map((hand, index) => {
               const isActiveHand = gameState.controllingPlayer === playerKey
