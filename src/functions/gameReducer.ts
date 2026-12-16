@@ -254,7 +254,15 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
       // antes come after the round starts, so they belong to the new hand
       next = collectAntes(next, rng);
       const first = firstSeat(next);
-      return first ? setControl(next, first) : next;
+      if (!first) {
+        return {
+          ...next,
+          controllingPlayer: undefined,
+          gameStatus: GameStatus.GameOver,
+          gameStatusFlag: true,
+        };
+      }
+      return setControl(next, first);
     }
 
     case GameAction.Stay: {
@@ -343,8 +351,20 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
       if (hasCardsInHands || next.gameStatus >= GameStatus.RoundOver) {
         next = applyAction(next, { type: GameAction.NewRound, tableRules: action.tableRules }, rng);
       }
-      if (playerCount(next.playerStore) === 0) return next;
+      if (playerCount(next.playerStore) === 0 || next.gameStatus === GameStatus.GameOver) return next;
       const dealtKeys = seatOrder(next).filter((key) => !getPlayer(next.playerStore, key)?.isSittingOut);
+      const hasSeatedPlayer = dealtKeys.some((key) => {
+        const p = getPlayer(next.playerStore, key);
+        return Boolean(p && !isDealer(p));
+      });
+      if (!hasSeatedPlayer) {
+        return {
+          ...next,
+          controllingPlayer: undefined,
+          gameStatus: GameStatus.GameOver,
+          gameStatusFlag: true,
+        };
+      }
       next = {
         ...next,
         activeHandIndex: 0,

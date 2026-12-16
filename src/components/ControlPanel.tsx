@@ -154,6 +154,7 @@ export const ControlPanel: React.FC<IControlPanelProps> = React.memo((props) => 
   };
 
   const isSittingOut = !!player?.isSittingOut;
+  const isGameOver = gameStatus === GameStatus.GameOver || (isRoundComplete && (player?.bank ?? 0) < minimumBet);
   const hasAvailableBots = allPlayers(gameState.playerStore).some(
     (p) => isBot(p) && !p.isSittingOut && p.bank >= minimumBet
   );
@@ -166,6 +167,15 @@ export const ControlPanel: React.FC<IControlPanelProps> = React.memo((props) => 
       tableRules: tableRulesFrom(settings),
       roster: { players: seatsFor(profiles), botAccounts: botAccountsFor(profiles) },
       sitOut: { playerKey, isSittingOut },
+    });
+  };
+
+  const newGame = () => {
+    gameDispatch({
+      type: GameAction.NewGame,
+      players: seatsFor(profiles),
+      botAccounts: botAccountsFor(profiles),
+      tableRules: tableRulesFrom(settings),
     });
   };
 
@@ -205,7 +215,7 @@ export const ControlPanel: React.FC<IControlPanelProps> = React.memo((props) => 
         : key === 's' && !isPlayDisabled ? () => gameDispatch({ type: GameAction.Stay, playerKey })
         : key === 'd' && !isDoubleDownDisabled ? () => gameDispatch({ type: GameAction.DoubleDown, playerKey })
         : key === 'w' && !isBtnDisabled ? () => gameDispatch({ type: GameAction.Bet, playerKey, betAmount: minimumBet })
-        : (key === 'enter' || key === 'n') && isRoundComplete ? (isSittingOut ? rejoinTable : nextHand)
+        : (key === 'enter' || key === 'n') && isRoundComplete ? (isGameOver ? newGame : isSittingOut ? rejoinTable : nextHand)
         : key === 'o' && isRoundComplete && canSitOut ? sitOut
         : (key === 'enter' || key === 'n') && !isDealDisabled ? deal
         : undefined;
@@ -241,7 +251,23 @@ export const ControlPanel: React.FC<IControlPanelProps> = React.memo((props) => 
   if (!hidden && !npcFlag && isRoundComplete) {
     return (
       <div className={`player-endactions ${styles.endActions}`}>
-        {isSittingOut ? (
+        {isGameOver ? (
+          <>
+            <Tooltip content="Start a new game with a fresh $1,000 bank (Enter or N)" relationship="description">
+              <Button ref={nextHandButton} appearance="primary" size="large" disabledFocusable={isWaiting} onClick={newGame}>
+                New game
+              </Button>
+            </Tooltip>
+            <Tooltip
+              content={!canSitOut ? "No computer players available to play" : "Sit out the next hand while computer players play (O)"}
+              relationship="description"
+            >
+              <Button appearance="secondary" size="large" disabledFocusable={isWaiting} disabled={!canSitOut} onClick={sitOut}>
+                {isSittingOut ? 'Sit out another hand' : 'Sit out'}
+              </Button>
+            </Tooltip>
+          </>
+        ) : isSittingOut ? (
           <>
             <Tooltip content="Rejoin the table and resume play (Enter or N)" relationship="description">
               <Button ref={nextHandButton} appearance="primary" size="large" disabledFocusable={isWaiting} onClick={rejoinTable}>

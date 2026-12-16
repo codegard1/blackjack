@@ -47,8 +47,6 @@ describe('player controls', () => {
   it.each([
     [GameStatus.RoundOver, 'chris'],
     [GameStatus.RoundOver, 'dealer'],
-    [GameStatus.GameOver, 'chris'],
-    [GameStatus.GameOver, 'dealer'],
   ])('offers the next hand after status %s with %s current', (status, currentPlayerKey) => {
     const dispatch = renderControls(status, currentPlayerKey);
 
@@ -64,6 +62,29 @@ describe('player controls', () => {
       type: GameAction.Deal,
       tableRules: { numberOfDecks: '1', dealerSoft17: 'stand', blackjackPayout: '3:2' },
       sitOut: { playerKey: 'chris', isSittingOut: false },
+    }));
+  });
+
+  it.each([
+    [GameStatus.GameOver, 'chris'],
+    [GameStatus.GameOver, 'dealer'],
+  ])('offers New game when status is %s with %s current (#225)', (status, currentPlayerKey) => {
+    const dispatch = renderControls(status, currentPlayerKey);
+
+    expect(screen.getByRole('button', { name: 'New game' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Change players' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Next hand' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'New game' }));
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: GameAction.NewGame,
+      tableRules: { numberOfDecks: '1', dealerSoft17: 'stand', blackjackPayout: '3:2' },
+    }));
+
+    dispatch.mockClear();
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: GameAction.NewGame,
     }));
   });
 

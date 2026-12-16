@@ -742,8 +742,8 @@ export function advanceWork(state: GameState): GameState {
 /**
  * Every seat but the dealer antes the minimum. Away characters advance their work
  * by a day first. A computer player at the table who cannot cover the ante leaves
- * to work; the human always plays, staked or not. Computer players then add wagers
- * according to their aggression.
+ * to work; a human who cannot cover the ante sits out rather than playing for $0.
+ * Computer players then add wagers according to their aggression.
  * @param state - Current game state at the start of a round
  * @param rng - Random source for the computer players' wagers
  * @returns A new state with antes and wagers moved into the pot
@@ -799,6 +799,11 @@ export function collectAntes(state: GameState, rng: () => number = () => Math.ra
       }));
       next = syncSeatWithAccount(next, player.key);
       next = recordActivity(next, player.title, `left to work: ${task.label.toLowerCase()}`, 'work');
+    } else {
+      next = {
+        ...next,
+        playerStore: updatePlayer(next.playerStore, player.key, (p) => ({ ...p, isSittingOut: true })),
+      };
     }
   }
 
@@ -979,6 +984,11 @@ export function applyRoster(
   const deck = syncDeckHands(next.deck, seats.map((seat) => seat.key));
   const controllingPlayer = next.controllingPlayer && !store.players[next.controllingPlayer] ? undefined : next.controllingPlayer;
 
+  const nextHuman = allPlayers(store).find(isHuman);
+  const gameStatus = next.gameStatus === GameStatus.GameOver && nextHuman && nextHuman.bank >= next.minimumBet
+    ? GameStatus.RoundOver
+    : next.gameStatus;
+
   const changes = [joined.length ? `${joined.join(', ')} joined` : '', left.length ? `${left.join(', ')} left` : ''].filter(Boolean);
   return recordActivity({
     ...next,
@@ -986,6 +996,7 @@ export function applyRoster(
     playerStore: store,
     session: initSession(store),
     controllingPlayer,
+    gameStatus,
   }, '', `Players changed: ${changes.join('; ') || 'seating order'}`, 'round');
 }
 

@@ -6,7 +6,7 @@ import { getWorkTask } from "./work";
 
 /** True once every hand in the round has a result */
 export function isRoundOver(gameStatus: GameStatus): boolean {
-  return gameStatus === GameStatus.RoundOver;
+  return gameStatus === GameStatus.RoundOver || gameStatus === GameStatus.GameOver;
 }
 
 /**
