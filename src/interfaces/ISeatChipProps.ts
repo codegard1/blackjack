@@ -1,5 +1,5 @@
 import { IPlayer } from './IPlayer';
-import { AnnouncementTone, PlayingCardKey, SeatStatus } from '../types';
+import { AnnouncementTone, PlayerHand, PlayingCardKey, SeatStatus } from '../types';
 
 export interface ISeatChipProps {
   player: IPlayer;
@@ -7,6 +7,10 @@ export interface ISeatChipProps {
   status?: SeatStatus;
   /** hand total to show; omit to hide it */
   total?: number;
+  /** root hand (including any splitHands) for this seat */
+  hand?: PlayerHand;
+  /** whether hand totals should be displayed when `hand` is provided */
+  showTotal?: boolean;
   /** gently bob the chip, used before the game starts */
   floating?: boolean;
   /** the seat's cards, shown face up or as a back as the table settings require */

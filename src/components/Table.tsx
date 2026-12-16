@@ -111,8 +111,8 @@ const TableField: React.FC<ITableFieldProps> = React.memo(({
           <SeatChip
             player={player}
             status={seatTag(player, gameStatus)}
-            total={showTotal ? hand.handValue.highest : undefined}
-            cards={hand?.cards}
+            hand={hand}
+            showTotal={showTotal}
             focus={toastFocusKey === player.key ? toastFocusTone : undefined}
             onSelect={selectSeat}
           />

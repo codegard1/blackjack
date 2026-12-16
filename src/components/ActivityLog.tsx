@@ -56,13 +56,21 @@ export type ActivityHand = {
  * Hands are ordered newest first.
  */
 export function groupByHand(entries: ActivityLogEntry[]): ActivityHand[] {
+  const sessions = new Set<number>();
+  for (const entry of entries) {
+    sessions.add(entry.sessionId ?? 1);
+  }
+  const multiSession = sessions.size > 1;
   const hands = new Map<string, ActivityHand>();
   for (const entry of entries) {
+    const session = entry.sessionId ?? 1;
     const isHand = entry.round !== undefined;
-    const key = isHand ? `hand-${entry.round}` : `session-${entry.sessionId ?? 1}`;
+    const key = isHand ? `session-${session}-hand-${entry.round}` : `session-${session}`;
     const hand = hands.get(key) ?? {
       key,
-      label: isHand ? `Hand ${entry.round}` : `Session ${entry.sessionId ?? 1}`,
+      label: isHand
+        ? (multiSession ? `Game ${session} · Hand ${entry.round}` : `Hand ${entry.round}`)
+        : `Session ${session}`,
       entries: [],
       newest: 0,
     };

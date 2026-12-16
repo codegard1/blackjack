@@ -48,6 +48,9 @@ export type PlayerSnapshot = {
   isBusted: boolean;
   isStaying: boolean;
   isBlackjack: boolean;
+  isSurrendered?: boolean;
+  handCount?: number;
+  net?: number;
   isSittingOut?: boolean;
   awayTask?: WorkTaskId;
   result?: RoundResult;

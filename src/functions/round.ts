@@ -527,6 +527,7 @@ export function finishRound(state: GameState): GameState {
       ? results[0]
       : net > 0 ? 'win' : net < 0 ? 'loss' : 'push';
     const isBusted = hands.every((hand) => hand.isBusted);
+    const isSurrendered = hands.every((hand) => Boolean(hand.isSurrendered));
     const isBlackjack = hands.some((hand) => hand.isBlackjack);
     const lossStreak = net < 0 ? (player.lossStreak ?? 0) + 1 : net > 0 ? 0 : player.lossStreak;
     dealerNet -= net;
@@ -535,6 +536,7 @@ export function finishRound(state: GameState): GameState {
       net,
       result,
       isBusted,
+      ...(isSurrendered ? { isSurrendered: true } : {}),
       isStaying: true,
       isBlackjack,
       ...(lossStreak !== undefined ? { lossStreak } : {}),

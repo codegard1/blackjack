@@ -26,6 +26,7 @@ const CardStackView: React.FC<ICardStackViewProps> = ({
   isSelectable,
   player,
   variant = 'seat',
+  label,
   gameStatus = GameStatus.Init,
 }) => {
   const isMini = variant === 'mini';
@@ -61,7 +62,7 @@ const CardStackView: React.FC<ICardStackViewProps> = ({
   const showHandValue = settings.isHandValueVisible && !hasHoleCard;
 
   return hidden ? null : (
-    <section aria-label={`${player.title}'s hand`} style={{ alignItems: 'center', display: 'flex', flexDirection: 'column', gap: 8, maxWidth: '100%', width: !isMini ? '100%' : undefined }}>
+    <section aria-label={label ?? `${player.title}'s hand`} style={{ alignItems: 'center', display: 'flex', flexDirection: 'column', gap: 8, maxWidth: '100%', width: !isMini ? '100%' : undefined }}>
       {!isMini && canRevealTotal && (
         showHandValue
           ? <Text size={400}>{handValueString}</Text>

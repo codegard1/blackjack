@@ -261,6 +261,20 @@ describe('groupByHand', () => {
     expect(hands.map((hand) => hand.label)).toEqual(['Hand 2', 'Hand 1']);
     expect(hands[1].entries.map((entry) => entry.id)).toEqual([1, 2, 3]);
   });
+
+  it('separates hands with the same round number across different game sessions (#224)', () => {
+    const acrossReset: ActivityLogEntry[] = [
+      { id: 1, sessionId: 1, round: 1, event: 'game', timestamp: 1000, name: '', description: 'Game started' },
+      { id: 2, sessionId: 1, round: 1, event: 'win', timestamp: 2000, name: 'Chris', description: 'won $25', amount: 50 },
+      { id: 3, sessionId: 2, round: 1, event: 'game', timestamp: 3000, name: '', description: 'Game started' },
+      { id: 4, sessionId: 2, round: 1, event: 'loss', timestamp: 4000, name: 'Chris', description: 'lost $25' },
+    ];
+    const hands = groupByHand(acrossReset);
+    expect(hands.map((hand) => [hand.key, hand.label, hand.entries.map((e) => e.id)])).toEqual([
+      ['session-2-hand-1', 'Game 2 · Hand 1', [3, 4]],
+      ['session-1-hand-1', 'Game 1 · Hand 1', [1, 2]],
+    ]);
+  });
 });
 
 describe('formatChange', () => {

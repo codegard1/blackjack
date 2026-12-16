@@ -471,7 +471,12 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
       }));
       const hands = getPlayerHands(deck, key);
       const isStaying = hands.every((item) => item.isStaying || item.result);
-      const playerStore = updatePlayer(state.playerStore, key, (p) => ({ ...p, isStaying }));
+      const isSurrendered = hands.every((item) => Boolean(item.isSurrendered));
+      const playerStore = updatePlayer(state.playerStore, key, (p) => ({
+        ...p,
+        isStaying,
+        ...(isSurrendered ? { isSurrendered: true } : {}),
+      }));
       const next = recordActivity({ ...state, deck, playerStore }, player.title, 'surrendered', 'surrender');
       return advanceTurn(next, key, index);
     }
