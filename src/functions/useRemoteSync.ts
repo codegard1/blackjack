@@ -13,7 +13,7 @@ export type RemoteSyncOptions<T> = {
   toRemote?: (value: T) => unknown;
   /** what the local value becomes when a server copy is applied, or undefined to refuse it */
   preview: (remote: unknown) => T | undefined;
-  /** combine a server copy with anonymous local progress on first Google sign-in */
+  /** combine a server copy with anonymous local progress on first Netlify sign-in */
   merge?: (remote: unknown, local: T) => T | undefined;
   /** apply the server copy, usually a dispatch */
   replace: (remote: unknown) => void;
@@ -27,7 +27,7 @@ const identity = (value: unknown): unknown => value;
  * Keep one kind of state in step with the server. On mount (and whenever the user
  * signs in or out), the server's copy replaces the local one when it is newer than
  * what this browser last synced; otherwise the local copy is sent. When signing in
- * with Google from an anonymous browser, `merge` combines anonymous local progress
+ * with Netlify from an anonymous browser, `merge` combines anonymous local progress
  * with the account's remote copy and pushes the combined result. After that every
  * change is sent once it settles, and a final push is attempted when the page is
  * hidden. Failures are silent: the browser copy is the fallback and nothing in the

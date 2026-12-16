@@ -1,16 +1,16 @@
 import type { Config } from '@netlify/functions';
 import { createStateHandler } from '../lib/handler';
 import { getDb, NPC_LEDGER_COLLECTION, PROFILES_COLLECTION } from '../lib/mongo';
-import { GOOGLE_OWNER_KIND, verifyOwnerId } from '../lib/owner';
+import { NETLIFY_OWNER_KIND, verifyOwnerId } from '../lib/owner';
 import { isOwnerId, MAX_BODY_BYTES, parseProfilesBody } from '../lib/validate';
 
 /**
- * When a Google account merges anonymous local progress, drop the old browser
- * owner's profiles and NPC ledger line so those hands are not counted twice in
- * community stats.
+ * When a Netlify Identity account merges anonymous local progress, drop the old
+ * browser owner's profiles and NPC ledger line so those hands are not counted
+ * twice in community stats.
  */
 async function retireMergedAnonymousOwner(req: Request, ownerId: string): Promise<void> {
-  if (!ownerId.startsWith(`${GOOGLE_OWNER_KIND}:`)) return;
+  if (!ownerId.startsWith(`${NETLIFY_OWNER_KIND}:`)) return;
   const mergedFrom = req.headers.get('x-merged-from-owner');
   if (!mergedFrom || !mergedFrom.startsWith('browser:') || !isOwnerId(mergedFrom) || !verifyOwnerId(mergedFrom)) return;
   const db = getDb();

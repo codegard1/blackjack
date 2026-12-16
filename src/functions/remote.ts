@@ -11,14 +11,14 @@ export const SYNC_API: Record<SyncKind, string> = {
   settings: '/api/settings',
 };
 
-/** Where a browser asks for its owner id or exchanges a Google credential */
+/** Where a browser asks for its owner id or exchanges a Netlify Identity session */
 export const OWNER_API = '/api/owner';
 
 /** What the server holds for one owner and kind */
 export type RemoteState<T = unknown> = { data: T; updatedAt: number };
 
-/** Display details for a signed-in Google account */
-export type GoogleUser = {
+/** Display details for a signed-in Netlify Identity account */
+export type NetlifyUser = {
   name: string;
   email?: string;
   picture?: string;
@@ -26,23 +26,23 @@ export type GoogleUser = {
 
 /**
  * This browser's sync bookkeeping. The owner id names this browser or signed-in
- * Google account to the server; it is issued and signed by the server, and absent
- * until that has happened. Each syncedAt is the server's updatedAt from the last
- * successful read or write of that kind, so a later remote write can be recognized
- * as newer than what this browser has seen.
+ * Netlify Identity account to the server; it is issued and signed by the server,
+ * and absent until that has happened. Each syncedAt is the server's updatedAt from
+ * the last successful read or write of that kind, so a later remote write can be
+ * recognized as newer than what this browser has seen.
  */
 export type SyncState = {
   ownerId?: string;
-  user?: GoogleUser;
+  user?: NetlifyUser;
   /** true right after signing in from an anonymous browser, until profiles reconcile */
   mergeAnonymous?: boolean;
-  /** previous signed anonymous browser owner id, cleared once merged into Google */
+  /** previous signed anonymous browser owner id, cleared once merged into Netlify */
   mergedFromOwnerId?: string;
   syncedAt: Record<SyncKind, number>;
 };
 
 const OWNER_KIND = 'browser';
-const GOOGLE_KIND = 'google';
+const NETLIFY_KIND = 'netlify';
 
 /** An id the server issued: kind, identifier, a dot and the signature */
 const SIGNED_OWNER_ID = /^[a-z]{2,16}:[A-Za-z0-9._-]{8,128}\.[A-Za-z0-9_-]{20,128}$/;
@@ -66,7 +66,7 @@ export function subscribeSyncState(listener: () => void): () => void {
   };
 }
 
-function toGoogleUser(value: unknown): GoogleUser | undefined {
+function toNetlifyUser(value: unknown): NetlifyUser | undefined {
   if (!isObject(value) || typeof value.name !== 'string' || !value.name.trim()) return undefined;
   return {
     name: value.name.trim(),
@@ -90,7 +90,7 @@ function toSyncState(value: unknown): SyncState | undefined {
       if (typeof at === 'number') syncedAt[kind] = at;
     }
   }
-  const user = value.ownerId.startsWith(`${GOOGLE_KIND}:`) ? toGoogleUser(value.user) : undefined;
+  const user = value.ownerId.startsWith(`${NETLIFY_KIND}:`) ? toNetlifyUser(value.user) : undefined;
   const mergedFromOwnerId = typeof value.mergedFromOwnerId === 'string'
     && SIGNED_OWNER_ID.test(value.mergedFromOwnerId)
     && value.mergedFromOwnerId.startsWith(`${OWNER_KIND}:`)
@@ -135,7 +135,7 @@ export function ensureOwnerId(): Promise<string | undefined> {
         const body: unknown = await response.json();
         const issued = isObject(body) ? body.ownerId : undefined;
         if (typeof issued !== 'string' || !SIGNED_OWNER_ID.test(issued) || !issued.startsWith(`${OWNER_KIND}:`)) return undefined;
-        // If the user signed in with Google while the anonymous request was in flight, keep the Google id
+        // If the user signed in with Netlify while the anonymous request was in flight, keep the Netlify id
         const latest = loadSyncState();
         if (latest.ownerId) return latest.ownerId;
         saveSyncState({ ownerId: issued, syncedAt: noSync() });
@@ -170,54 +170,63 @@ export function markSynced(kind: SyncKind, updatedAt: number): void {
   });
 }
 
+let claiming: Promise<{ ownerId: string; user: NetlifyUser } | { error: string }> | undefined;
+
 /**
- * Exchange a Google ID token (`credential`) for a signed `google:<sub>` owner id
- * and store the signed-in account in sync state.
+ * Exchange the active Netlify Identity session (carried via the `nf_jwt` cookie)
+ * for a signed `netlify:<id>` owner id and store the signed-in account in sync state.
+ * Concurrent callers share the in-flight request.
  */
-export async function signInWithGoogle(
-  credential: string,
-): Promise<{ ownerId: string; user: GoogleUser } | { error: string }> {
-  try {
-    const response = await fetch(OWNER_API, {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential }),
-    });
-    const body: unknown = await response.json().catch(() => undefined);
-    if (!response.ok) {
-      const message = isObject(body) && typeof body.error === 'string'
-        ? body.error
-        : 'Could not sign in with Google.';
-      return { error: message };
-    }
-    const issued = isObject(body) ? body.ownerId : undefined;
-    const user = isObject(body) ? toGoogleUser(body.user) : undefined;
-    if (typeof issued !== 'string' || !SIGNED_OWNER_ID.test(issued) || !issued.startsWith(`${GOOGLE_KIND}:`) || !user) {
-      return { error: 'Invalid response from authentication server.' };
-    }
-    const previous = loadSyncState();
-    const wasAnonymous = !previous.ownerId || previous.ownerId.startsWith(`${OWNER_KIND}:`);
-    const mergedFromOwnerId = previous.ownerId?.startsWith(`${OWNER_KIND}:`) ? previous.ownerId : undefined;
-    saveSyncState({
-      ownerId: issued,
-      user,
-      ...(wasAnonymous ? { mergeAnonymous: true } : {}),
-      ...(wasAnonymous && mergedFromOwnerId ? { mergedFromOwnerId } : {}),
-      syncedAt: noSync(),
-    });
-    notifySyncListeners();
-    return { ownerId: issued, user };
-  } catch {
-    return { error: 'Could not reach authentication server.' };
+export function claimNetlifyOwner(): Promise<{ ownerId: string; user: NetlifyUser } | { error: string }> {
+  if (!claiming) {
+    claiming = (async () => {
+      try {
+        const response = await fetch(OWNER_API, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: NETLIFY_KIND }),
+        });
+        const body: unknown = await response.json().catch(() => undefined);
+        if (!response.ok) {
+          const message = isObject(body) && typeof body.error === 'string'
+            ? body.error
+            : 'Could not sign in with Netlify.';
+          return { error: message };
+        }
+        const issued = isObject(body) ? body.ownerId : undefined;
+        const user = isObject(body) ? toNetlifyUser(body.user) : undefined;
+        if (typeof issued !== 'string' || !SIGNED_OWNER_ID.test(issued) || !issued.startsWith(`${NETLIFY_KIND}:`) || !user) {
+          return { error: 'Invalid response from authentication server.' };
+        }
+        const previous = loadSyncState();
+        const wasAnonymous = !previous.ownerId || previous.ownerId.startsWith(`${OWNER_KIND}:`);
+        const mergedFromOwnerId = previous.ownerId?.startsWith(`${OWNER_KIND}:`) ? previous.ownerId : undefined;
+        saveSyncState({
+          ownerId: issued,
+          user,
+          ...(wasAnonymous ? { mergeAnonymous: true } : {}),
+          ...(wasAnonymous && mergedFromOwnerId ? { mergedFromOwnerId } : {}),
+          syncedAt: noSync(),
+        });
+        notifySyncListeners();
+        return { ownerId: issued, user };
+      } catch {
+        return { error: 'Could not reach authentication server.' };
+      } finally {
+        claiming = undefined;
+      }
+    })();
   }
+  return claiming;
 }
 
 /**
- * Sign out of the current Google account so this browser starts fresh under a new
- * anonymous browser owner id. Clears local stores so the signed-out user's data
- * cannot leak into a new anonymous owner or the next signed-in account.
+ * Sign out of the current Netlify Identity account so this browser starts fresh
+ * under a new anonymous browser owner id. Clears local stores so the signed-out
+ * user's data cannot leak into a new anonymous owner or the next signed-in account.
  */
-export function signOutGoogle(): void {
+export function signOutNetlify(): void {
   clearStores();
   saveSyncState({ syncedAt: noSync() });
   notifySyncListeners();

@@ -29,11 +29,12 @@ import {
   Dismiss20Regular,
 } from '@fluentui/react-icons';
 
+import { logout } from '@netlify/identity';
 // Context
 import { CardBackPreview } from "./CardBackPreview";
 import { useGameDispatch, useProfileContext, useSettingContext } from "../context";
 import { GameAction } from "../enums";
-import { signOutGoogle } from "../functions/remote";
+import { loadSyncState, signOutNetlify } from "../functions/remote";
 import { brandPresets, cardBackColorList, cardBackPatternList, cardStyleList, cardStylePresets, themeModeList } from "../theme";
 import { AccentKey, CardBackColor, CardBackPattern, CardStyle, QueueSide, TableRules, ThemeMode, accentKeys, appearanceSettingKeys, blackjackPayouts, deckCounts } from "../types";
 
@@ -78,13 +79,15 @@ export const OptionsPanel: React.FC = () => {
   }
 
   const confirmClearApplicationData = () => {
-    window.google?.accounts?.id?.disableAutoSelect?.();
+    if (loadSyncState().ownerId?.startsWith('netlify:')) {
+      void logout().catch(() => {});
+    }
     setConfirmClearOpen(false);
     gameDispatch({ type: GameAction.ResetGame, clearActivityLog: true });
     profileDispatch({ type: 'reset' });
     toggleSetting({ key: 'reset' });
     // Clear local stores and drop the active owner id so cloud data is never overwritten
-    signOutGoogle();
+    signOutNetlify();
   }
 
   /** Put the theme, card style and card back settings back to their defaults */
@@ -127,7 +130,7 @@ export const OptionsPanel: React.FC = () => {
         {isConfirmClearOpen && (
           <div className={styles.confirmBox} role="region" aria-label="Confirm clear local data">
             <Text size={200}>
-              Clear local game, players, and settings in this browser? If signed in with Google, you will be signed out. Your cloud-synced data is not deleted.
+              Clear local game, players, and settings in this browser? If signed in with Netlify, you will be signed out. Your cloud-synced data is not deleted.
             </Text>
             <div className={styles.confirmActions}>
               <Button appearance="secondary" size="small" onClick={() => setConfirmClearOpen(false)}>Cancel</Button>

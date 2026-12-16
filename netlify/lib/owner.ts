@@ -4,8 +4,8 @@ import { ConfigError } from './mongo';
 /** The kind of owner id handed to an anonymous browser */
 export const BROWSER_OWNER_KIND = 'browser';
 
-/** The kind of owner id handed to a signed-in Google account */
-export const GOOGLE_OWNER_KIND = 'google';
+/** The kind of owner id handed to a signed-in Netlify Identity account */
+export const NETLIFY_OWNER_KIND = 'netlify';
 
 /** As the README and .env.example ask: `openssl rand -base64 32` gives 44 characters */
 const MIN_SECRET_LENGTH = 32;

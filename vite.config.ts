@@ -22,7 +22,7 @@ export default defineConfig(({ command, mode }) => {
   // They read MONGODB_URI and MONGODB_DB from process.env, so load those from a local
   // .env file (ignored by git; see .env.example). In production Netlify provides them.
   const isDevServer = command === 'serve' && !process.env.VITEST;
-  if (isDevServer) Object.assign(process.env, loadEnv(mode, process.cwd(), ['MONGODB_', 'OWNER_ID_', 'VITE_GOOGLE_']));
+  if (isDevServer) Object.assign(process.env, loadEnv(mode, process.cwd(), ['MONGODB_', 'OWNER_ID_']));
 
   return {
     plugins: [
@@ -44,10 +44,10 @@ export default defineConfig(({ command, mode }) => {
       headers: isDevServer
         ? {
             'Content-Security-Policy':
-              "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; " +
-              "style-src 'self' 'unsafe-inline' https://accounts.google.com; " +
-              "img-src 'self' data: https://*.googleusercontent.com; " +
-              "connect-src 'self' ws: wss: https://accounts.google.com; frame-src https://accounts.google.com; " +
+              "default-src 'self'; script-src 'self' 'unsafe-inline'; " +
+              "style-src 'self' 'unsafe-inline'; " +
+              "img-src 'self' data: https:; " +
+              "connect-src 'self' ws: wss:; " +
               "worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
           }
         : undefined,

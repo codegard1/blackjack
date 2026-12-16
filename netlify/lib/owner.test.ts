@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfigError } from './mongo';
-import { GOOGLE_OWNER_KIND, mintOwnerId, readOwnerSecret, verifyOwnerId } from './owner';
+import { mintOwnerId, NETLIFY_OWNER_KIND, readOwnerSecret, verifyOwnerId } from './owner';
 
 const SECRET = 'correct-horse-battery-staple-2026';
 
@@ -15,12 +15,12 @@ describe('owner ids', () => {
     expect(mintOwnerId('browser', SECRET)).not.toBe(id);
   });
 
-  it('mints deterministic signed ids for a given account subject', () => {
-    const sub = '107691503500061507151';
-    const first = mintOwnerId(GOOGLE_OWNER_KIND, SECRET, sub);
-    const second = mintOwnerId(GOOGLE_OWNER_KIND, SECRET, sub);
+  it('mints deterministic signed ids for a given account id', () => {
+    const userId = '550e8400-e29b-41d4-a716-446655440000';
+    const first = mintOwnerId(NETLIFY_OWNER_KIND, SECRET, userId);
+    const second = mintOwnerId(NETLIFY_OWNER_KIND, SECRET, userId);
     expect(first).toBe(second);
-    expect(first).toMatch(/^google:107691503500061507151\.[A-Za-z0-9_-]{43}$/);
+    expect(first).toMatch(/^netlify:550e8400-e29b-41d4-a716-446655440000\.[A-Za-z0-9_-]{43}$/);
     expect(verifyOwnerId(first, SECRET)).toBe(true);
   });
 
