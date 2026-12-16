@@ -223,6 +223,32 @@ describe('activity log', () => {
     expect(liveRegion).not.toHaveTextContent('wagered $25');
   });
 
+  it('skips live announcements for events already announced by enabled TableToasts (#241)', () => {
+    const renderDedup = (log: ActivityLogEntry[], gameplay = true, pot = true) => (
+      <SettingContext.Provider value={{ ...settingDefaults, isActivityLogVisible: true }}>
+        <ActivityLog entries={log} isOpen isGameplayToastsEnabled={gameplay} isPotToastsEnabled={pot} />
+      </SettingContext.Provider>
+    );
+    const { rerender } = render(renderDedup(entries));
+    const liveRegion = screen.getByRole('status');
+    expect(liveRegion).toBeEmptyDOMElement();
+
+    // Wager and win are covered by enabled pot and gameplay toasts; stay is not toasted so it announces once
+    const wagerEntry: ActivityLogEntry = { id: 6, sessionId: 1, round: 2, event: 'bet', timestamp: 6000, name: 'Chris', description: 'wagered $25', amount: -25 };
+    const winEntry: ActivityLogEntry = { id: 7, sessionId: 1, round: 2, event: 'win', timestamp: 7000, name: 'Chris', description: 'won $25', amount: 50 };
+    const stayEntry: ActivityLogEntry = { id: 8, sessionId: 1, round: 2, event: 'stay', timestamp: 8000, name: 'Chris', description: 'stayed' };
+    rerender(renderDedup([...entries, wagerEntry, winEntry]));
+    expect(liveRegion).toBeEmptyDOMElement();
+
+    rerender(renderDedup([...entries, wagerEntry, winEntry, stayEntry]));
+    expect(liveRegion).toHaveTextContent('Chris: stayed');
+
+    // When pot toasts are disabled, pot entries fall back to the ActivityLog live region
+    const secondWager: ActivityLogEntry = { id: 9, sessionId: 1, round: 2, event: 'bet', timestamp: 9000, name: 'Chris', description: 'wagered $50', amount: -50 };
+    rerender(renderDedup([...entries, wagerEntry, winEntry, stayEntry, secondWager], true, false));
+    expect(liveRegion).toHaveTextContent('Chris: wagered $50');
+  });
+
   it('treats a cleared log as a fresh start', () => {
     const { rerender } = renderLog();
     rerender(logElement([], {}));
@@ -260,6 +286,20 @@ describe('groupByHand', () => {
     const hands = groupByHand(entries);
     expect(hands.map((hand) => hand.label)).toEqual(['Hand 2', 'Hand 1']);
     expect(hands[1].entries.map((entry) => entry.id)).toEqual([1, 2, 3]);
+  });
+
+  it('separates hands with the same round number across different game sessions (#224)', () => {
+    const acrossReset: ActivityLogEntry[] = [
+      { id: 1, sessionId: 1, round: 1, event: 'game', timestamp: 1000, name: '', description: 'Game started' },
+      { id: 2, sessionId: 1, round: 1, event: 'win', timestamp: 2000, name: 'Chris', description: 'won $25', amount: 50 },
+      { id: 3, sessionId: 2, round: 1, event: 'game', timestamp: 3000, name: '', description: 'Game started' },
+      { id: 4, sessionId: 2, round: 1, event: 'loss', timestamp: 4000, name: 'Chris', description: 'lost $25' },
+    ];
+    const hands = groupByHand(acrossReset);
+    expect(hands.map((hand) => [hand.key, hand.label, hand.entries.map((e) => e.id)])).toEqual([
+      ['session-2-hand-1', 'Game 2 · Hand 1', [3, 4]],
+      ['session-1-hand-1', 'Game 1 · Hand 1', [1, 2]],
+    ]);
   });
 });
 

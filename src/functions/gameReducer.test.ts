@@ -60,7 +60,7 @@ describe('configurable table rules', () => {
     expect(new Set(state.deck.cardKeys).size).toBe(size);
     expect(state.deck.cardKeys).toEqual(buildCardKeys(Number(numberOfDecks)));
 
-    const threshold = 2 * 6 * Number(numberOfDecks);
+    const threshold = Math.max(2 * 6, Math.ceil(size * 0.25));
     state.deck = { ...state.deck, cardKeys: state.deck.cardKeys.slice(0, threshold) };
     state = gameReducer(state, { type: GameAction.NewRound });
     expect(state.deck.cardKeys.length).toBe(threshold);
@@ -746,6 +746,38 @@ describe('computer players', () => {
 
     expect(state.deck.cardKeys.length).toBe(52);
     expect(state.activityLog.some((entry) => entry.event === 'shuffle')).toBe(true);
+  });
+
+  it('uses a 25% cut-card threshold with a single-round seat floor in multi-deck shoes (#223)', () => {
+    // 6 seats in a 6-deck shoe (312 cards): cut card is at 78 remaining (75% penetration), not 6*6*6 = 216
+    const sixSeats = seatsFor({ ...defaultProfileState(), opponentIds: ['ogion', 'shevek', 'haber', 'genly-ai'] });
+    const sixDeckBase = gameReducer(createGameState(), {
+      type: GameAction.NewGame,
+      players: sixSeats,
+      tableRules: { ...defaultTableRules, numberOfDecks: '6' },
+      seed: 1,
+    });
+    expect(sixDeckBase.deck.cardKeys).toHaveLength(312);
+
+    const atCutCard = { ...sixDeckBase, deck: { ...sixDeckBase.deck, cardKeys: sixDeckBase.deck.cardKeys.slice(0, 78) } };
+    expect(reshuffleIfLow(atCutCard)).toBe(atCutCard);
+
+    const pastCutCard = { ...sixDeckBase, deck: { ...sixDeckBase.deck, cardKeys: sixDeckBase.deck.cardKeys.slice(0, 77) } };
+    const rebuilt = reshuffleIfLow(pastCutCard, () => 0.5);
+    expect(rebuilt.deck.cardKeys).toHaveLength(312);
+    expect(rebuilt.activityLog.at(-1)?.event).toBe('shuffle');
+
+    // 6 seats in a 2-deck shoe (104 cards): single-round floor (6 * 6 = 36) exceeds 25% (26)
+    const twoDeckBase = gameReducer(createGameState(), {
+      type: GameAction.NewGame,
+      players: sixSeats,
+      tableRules: { ...defaultTableRules, numberOfDecks: '2' },
+      seed: 2,
+    });
+    const atFloor = { ...twoDeckBase, deck: { ...twoDeckBase.deck, cardKeys: twoDeckBase.deck.cardKeys.slice(0, 36) } };
+    expect(reshuffleIfLow(atFloor)).toBe(atFloor);
+    const belowFloor = { ...twoDeckBase, deck: { ...twoDeckBase.deck, cardKeys: twoDeckBase.deck.cardKeys.slice(0, 35) } };
+    expect(reshuffleIfLow(belowFloor, () => 0.5).deck.cardKeys).toHaveLength(104);
   });
 
   it('reshuffles the cards not in play when the deck runs dry mid-round', () => {
@@ -1488,10 +1520,11 @@ describe('insurance and late surrender', () => {
     expect(state.gameStatus).toBe(GameStatus.RoundOver);
 
     state = gameReducer(state, { type: GameAction.EvaluateGame });
-    // Stake was $25 -> $12 returned, $13 lost
-    expect(state.playerStore.players.chris.bank).toBe(987);
+    // Stake was $25 -> rounded up in the player's favor: $13 returned, $12 lost
+    expect(state.playerStore.players.chris.bank).toBe(988);
     expect(state.playerStore.players.chris.stats.numberOfTimesSurrendered).toBe(1);
-    expect(state.playerStore.players.dealer.bank).toBe(1013);
+    expect(state.playerStore.players.chris.stats.netResult).toBe(-12);
+    expect(state.playerStore.players.dealer.bank).toBe(1012);
   });
 
   it('does not allow surrender when the rule is off or after hitting', () => {
@@ -1593,5 +1626,120 @@ describe('no-op reference stability, folded Deal, and bounded activityLog', () =
     const ids = state.activityLog.map((entry) => entry.id);
     expect(ids[0]).toBeGreaterThan(15);
     expect(ids.at(-1)).toBe(ids[0] + MAX_LIVE_ACTIVITY - 1);
+  });
+});
+
+describe('empty human bank and GameOver (#225)', () => {
+  it('reaches GameStatus.GameOver when the human loses their last ante, without resetting back to Init', () => {
+    let state = gameReducer(createGameState(), {
+      type: GameAction.NewGame,
+      players: [
+        { key: 'chris', title: 'Chris', isNPC: false, role: 'human', id: 1, bank: 25 },
+        { key: 'dealer', title: 'Faxe', isNPC: true, role: 'dealer', id: 2, bank: 1000 },
+      ],
+    });
+    state = gameReducer(state, { type: GameAction.EvaluateGame });
+    expect(getPlayer(state.playerStore, 'chris')?.bank).toBe(0);
+
+    state = dealSeats(state, [['Club_10', 'Diamond_6'], ['Spade_10', 'Heart_9']]);
+    state = stay(state, 'chris');
+    state = stay(state, 'dealer');
+    expect(state.gameStatus).toBe(GameStatus.RoundOver);
+
+    state = gameReducer(state, { type: GameAction.EvaluateGame });
+    expect(state.gameStatus).toBe(GameStatus.GameOver);
+    expect(state.gameStatusFlag).toBe(true);
+
+    // Subsequent EvaluateGame dispatch (triggered by App statusKey effect) stays on GameOver
+    expect(gameReducer(state, { type: GameAction.EvaluateGame })).toBe(state);
+  });
+
+  it('never deals a broke human in for $0, sits them out when bots can play, and ends when nobody can ante', () => {
+    // 1. Broke human + funded bot: human sits out, bot plays
+    let withBot = gameReducer(createGameState(), {
+      type: GameAction.NewGame,
+      players: [
+        { key: 'chris', title: 'Chris', isNPC: false, role: 'human', id: 1, bank: 10 },
+        { key: 'ogion', title: 'Ogion', isNPC: true, role: 'bot', id: 2, bank: 1000 },
+        { key: 'dealer', title: 'Faxe', isNPC: true, role: 'dealer', id: 3, bank: 1000 },
+      ],
+    });
+    withBot = gameReducer(withBot, { type: GameAction.EvaluateGame, seed: 1 });
+    expect(getPlayer(withBot.playerStore, 'chris')?.isSittingOut).toBe(true);
+    expect(withBot.gameStatus).toBe(GameStatus.InProgress);
+
+    withBot = dealSeats(withBot, [['Club_10', 'Heart_7'], ['Spade_10', 'Diamond_8']]);
+    expect(getPlayerHand(withBot.deck, 'chris')?.cards).toEqual([]);
+    expect(getPlayerHand(withBot.deck, 'ogion')?.cards).toHaveLength(2);
+
+    // 2. Broke human alone: ends immediately in GameOver without dealing
+    let soloBroke = gameReducer(createGameState(), {
+      type: GameAction.NewGame,
+      players: [
+        { key: 'chris', title: 'Chris', isNPC: false, role: 'human', id: 1, bank: 10 },
+        { key: 'dealer', title: 'Faxe', isNPC: true, role: 'dealer', id: 2, bank: 1000 },
+      ],
+    });
+    soloBroke = gameReducer(soloBroke, { type: GameAction.EvaluateGame });
+    expect(soloBroke.gameStatus).toBe(GameStatus.GameOver);
+    expect(soloBroke.gameStatusFlag).toBe(true);
+
+    const afterDealAttempt = gameReducer(soloBroke, { type: GameAction.Deal });
+    expect(afterDealAttempt.gameStatus).toBe(GameStatus.GameOver);
+    expect(getPlayerHand(afterDealAttempt.deck, 'chris')?.cards).toEqual([]);
+    expect(getPlayerHand(afterDealAttempt.deck, 'dealer')?.cards).toEqual([]);
+  });
+
+  it('does not record lifetime or session stats for a $0-stake hand', () => {
+    let state = startDefaultGame();
+    // Force a synthetic $0-stake resolved hand
+    state = {
+      ...state,
+      pot: 0,
+      gameStatus: GameStatus.RoundOver,
+      gameStatusFlag: false,
+      deck: updateHand(state.deck, 'chris', 0, (h) => ({
+        ...h,
+        cards: ['Spade_14', 'Heart_13'],
+        stake: 0,
+        isBlackjack: true,
+        result: 'blackjack',
+      })),
+      playerStore: updatePlayer(
+        updatePlayer(state.playerStore, 'chris', (p) => ({ ...p, lastAnte: 0, totalBet: 0, result: 'blackjack', isBlackjack: true })),
+        'dealer',
+        (p) => ({ ...p, result: 'loss', net: 0 }),
+      ),
+    };
+    const settled = gameReducer(state, { type: GameAction.EvaluateGame });
+    expect(getPlayer(settled.playerStore, 'chris')?.stats.numberOfGamesPlayed).toBe(0);
+    expect(getPlayer(settled.playerStore, 'chris')?.stats.numberOfGamesWon).toBe(0);
+    expect(getPlayer(settled.playerStore, 'chris')?.stats.numberOfTimesBlackjack).toBe(0);
+    expect(getPlayer(settled.playerStore, 'dealer')?.stats.numberOfGamesPlayed).toBe(0);
+    expect(settled.session?.seats.chris.hands).toBe(0);
+  });
+
+  it('restores RoundOver when switching to a funded human profile after GameOver', () => {
+    let state = gameReducer(createGameState(), {
+      type: GameAction.NewGame,
+      players: [
+        { key: 'chris', title: 'Chris', isNPC: false, role: 'human', id: 1, bank: 25 },
+        { key: 'dealer', title: 'Faxe', isNPC: true, role: 'dealer', id: 2, bank: 1000 },
+      ],
+    });
+    state = gameReducer(state, { type: GameAction.EvaluateGame });
+    state = dealSeats(state, [['Club_10', 'Diamond_6'], ['Spade_10', 'Heart_9']]);
+    state = stay(stay(state, 'chris'), 'dealer');
+    state = gameReducer(state, { type: GameAction.EvaluateGame });
+    expect(state.gameStatus).toBe(GameStatus.GameOver);
+
+    const switched = gameReducer(state, {
+      type: GameAction.SetRoster,
+      players: [
+        { key: 'sam', title: 'Sam', isNPC: false, role: 'human', id: 1, bank: 1000 },
+        { key: 'dealer', title: 'Faxe', isNPC: true, role: 'dealer', id: 2, bank: 1000 },
+      ],
+    });
+    expect(switched.gameStatus).toBe(GameStatus.RoundOver);
   });
 });

@@ -254,7 +254,15 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
       // antes come after the round starts, so they belong to the new hand
       next = collectAntes(next, rng);
       const first = firstSeat(next);
-      return first ? setControl(next, first) : next;
+      if (!first) {
+        return {
+          ...next,
+          controllingPlayer: undefined,
+          gameStatus: GameStatus.GameOver,
+          gameStatusFlag: true,
+        };
+      }
+      return setControl(next, first);
     }
 
     case GameAction.Stay: {
@@ -343,8 +351,20 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
       if (hasCardsInHands || next.gameStatus >= GameStatus.RoundOver) {
         next = applyAction(next, { type: GameAction.NewRound, tableRules: action.tableRules }, rng);
       }
-      if (playerCount(next.playerStore) === 0) return next;
+      if (playerCount(next.playerStore) === 0 || next.gameStatus === GameStatus.GameOver) return next;
       const dealtKeys = seatOrder(next).filter((key) => !getPlayer(next.playerStore, key)?.isSittingOut);
+      const hasSeatedPlayer = dealtKeys.some((key) => {
+        const p = getPlayer(next.playerStore, key);
+        return Boolean(p && !isDealer(p));
+      });
+      if (!hasSeatedPlayer) {
+        return {
+          ...next,
+          controllingPlayer: undefined,
+          gameStatus: GameStatus.GameOver,
+          gameStatusFlag: true,
+        };
+      }
       next = {
         ...next,
         activeHandIndex: 0,
@@ -460,7 +480,7 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
       if (!player || !hand) return state;
 
       const stake = hand.stake ?? roundStake(state, key);
-      const returned = Math.floor(stake / 2);
+      const returned = Math.ceil(stake / 2);
       const net = returned - stake;
       const deck = updateHand(state.deck, key, index, (h) => ({
         ...h,
@@ -471,7 +491,12 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
       }));
       const hands = getPlayerHands(deck, key);
       const isStaying = hands.every((item) => item.isStaying || item.result);
-      const playerStore = updatePlayer(state.playerStore, key, (p) => ({ ...p, isStaying }));
+      const isSurrendered = hands.every((item) => Boolean(item.isSurrendered));
+      const playerStore = updatePlayer(state.playerStore, key, (p) => ({
+        ...p,
+        isStaying,
+        ...(isSurrendered ? { isSurrendered: true } : {}),
+      }));
       const next = recordActivity({ ...state, deck, playerStore }, player.title, 'surrendered', 'surrender');
       return advanceTurn(next, key, index);
     }

@@ -14,7 +14,7 @@ const renderCard = (key: PlayingCardKey, props: Partial<React.ComponentProps<typ
       </GameDispatchContext.Provider>
     </SettingContext.Provider>,
   );
-  return screen.getByRole('button');
+  return screen.getByRole(props.isSelectable ? 'button' : 'img');
 };
 
 describe('CardContainer', () => {
@@ -43,8 +43,8 @@ describe('CardContainer', () => {
   });
 
   it('shows the description only when asked, under the bold pip', () => {
-    renderCard('Diamond_14', { isDescVisible: true }, { cardStyle: 'bold' });
-    const center = screen.getByRole('button').querySelector('.playing-card-center');
+    const card = renderCard('Diamond_14', { isDescVisible: true }, { cardStyle: 'bold' });
+    const center = card.querySelector('.playing-card-center');
     expect(center?.textContent).toBe('A♦Ace');
   });
 
@@ -77,14 +77,15 @@ describe('CardContainer', () => {
   });
 
   it('draws only the face it shows when it cannot flip', () => {
-    expect(renderCard('Club_10').querySelectorAll('.playing-card-face')).toHaveLength(1);
-    expect(screen.getByRole('button').querySelector('.is-back')).toBeNull();
-    expect(screen.getByRole('button').querySelector('.playing-card-inner')).toBeNull();
+    const up = renderCard('Club_10');
+    expect(up.querySelectorAll('.playing-card-face')).toHaveLength(1);
+    expect(up.querySelector('.is-back')).toBeNull();
+    expect(up.querySelector('.playing-card-inner')).toBeNull();
     cleanup();
 
-    renderCard('Club_10', { isBackFacing: true });
-    expect(screen.getByRole('button').querySelectorAll('.playing-card-face')).toHaveLength(1);
-    expect(screen.getByRole('button').querySelector('.is-face')).toBeNull();
+    const down = renderCard('Club_10', { isBackFacing: true });
+    expect(down.querySelectorAll('.playing-card-face')).toHaveLength(1);
+    expect(down.querySelector('.is-face')).toBeNull();
   });
 
   describe('when flippable', () => {
@@ -98,7 +99,7 @@ describe('CardContainer', () => {
 
     it('keeps both faces on an inner layer, hidden from assistive technology', () => {
       render(flippable(true));
-      const card = screen.getByRole('button');
+      const card = screen.getByRole('img');
       const inner = card.querySelector('.playing-card-inner') as HTMLElement;
       expect(card).toHaveClass('is-flippable', 'is-face-down');
       expect(Array.from(inner.children).map((face) => face.className.split(' ').filter((name) => ['is-face', 'is-back'].includes(name)).join())).toEqual(['is-face', 'is-back']);
@@ -109,10 +110,10 @@ describe('CardContainer', () => {
 
     it('turns over on the same element when isBackFacing changes, and renames itself', () => {
       const { rerender } = render(flippable(true));
-      const card = screen.getByRole('button');
+      const card = screen.getByRole('img');
       const inner = card.querySelector('.playing-card-inner');
       rerender(flippable(false));
-      expect(screen.getByRole('button')).toBe(card);
+      expect(screen.getByRole('img')).toBe(card);
       expect(card.querySelector('.playing-card-inner')).toBe(inner);
       expect(card).not.toHaveClass('is-face-down');
       expect(card).toHaveAccessibleName('Queen of Spades');
@@ -135,10 +136,13 @@ describe('CardContainer', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it('is inert when not selectable', () => {
+  it('renders as a non-focusable image rather than a button when not selectable (#241)', () => {
     const dispatch = vi.fn();
     const card = renderCard('Spade_3', {}, {}, dispatch);
+    expect(card.tagName).toBe('SPAN');
+    expect(screen.queryByRole('button')).toBeNull();
     expect(card).not.toHaveAttribute('aria-pressed');
+    expect(card).not.toHaveClass('is-selectable');
     fireEvent.click(card);
     expect(dispatch).not.toHaveBeenCalled();
   });

@@ -98,7 +98,7 @@ export interface IAppHeaderProps {
 /**
  * Sticky app bar with the app name, an About dialog, and the settings toggle
  */
-export const AppHeader: React.FC<IAppHeaderProps> = React.memo(({ isOptionsOpen = false, onToggleOptions }) => {
+export const AppHeader: React.FC<IAppHeaderProps> = React.memo(({ onToggleOptions }) => {
   const styles = useStyles();
 
   const openPlayers = usePlayersDialog();
@@ -118,7 +118,7 @@ export const AppHeader: React.FC<IAppHeaderProps> = React.memo(({ isOptionsOpen 
 
       <div className={styles.actions}>
         <Tooltip content="Blackjack rules" relationship="label">
-          <Button appearance="subtle" aria-label="Blackjack rules" icon={<BookOpen24Regular />} onClick={openRules} />
+          <Button appearance="subtle" aria-label="Blackjack rules" aria-haspopup="dialog" icon={<BookOpen24Regular />} onClick={openRules} />
         </Tooltip>
         {hasOpenedRules && (
           <LazyBoundary label="Blackjack rules" open={isRulesOpen} onDismiss={() => setRulesOpen(false)}>
@@ -126,14 +126,14 @@ export const AppHeader: React.FC<IAppHeaderProps> = React.memo(({ isOptionsOpen 
           </LazyBoundary>
         )}
         <Tooltip content="Players" relationship="label">
-          <Button appearance="subtle" aria-label="Players" icon={<People24Regular />} onClick={openPlayers} />
+          <Button appearance="subtle" aria-label="Players" aria-haspopup="dialog" icon={<People24Regular />} onClick={openPlayers} />
         </Tooltip>
         <Dialog>
-          <DialogTrigger disableButtonEnhancement>
-            <Tooltip content="About" relationship="label">
-              <Button appearance="subtle" icon={<Info24Regular />} />
-            </Tooltip>
-          </DialogTrigger>
+          <Tooltip content="About" relationship="label">
+            <DialogTrigger disableButtonEnhancement>
+              <Button appearance="subtle" aria-label="About" aria-haspopup="dialog" icon={<Info24Regular />} />
+            </DialogTrigger>
+          </Tooltip>
           <DialogSurface>
             <DialogBody>
               <DialogTitle>About {APP_NAME}</DialogTitle>
@@ -174,7 +174,7 @@ export const AppHeader: React.FC<IAppHeaderProps> = React.memo(({ isOptionsOpen 
         </Dialog>
 
         <Tooltip content="Settings" relationship="label">
-          <Button appearance="subtle" icon={<Settings24Regular />} onClick={onToggleOptions} aria-expanded={isOptionsOpen} />
+          <Button appearance="subtle" aria-label="Settings" aria-haspopup="dialog" icon={<Settings24Regular />} onClick={onToggleOptions} />
         </Tooltip>
       </div>
     </header>

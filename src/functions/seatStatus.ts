@@ -1,12 +1,12 @@
 import { GameStatus } from "../enums";
 import { IPlayer } from "../interfaces";
-import { SeatStatus } from "../types";
+import { PlayerHand, SeatStatus } from "../types";
 import { isDealer } from "./round";
 import { getWorkTask } from "./work";
 
 /** True once every hand in the round has a result */
 export function isRoundOver(gameStatus: GameStatus): boolean {
-  return gameStatus === GameStatus.RoundOver;
+  return gameStatus === GameStatus.RoundOver || gameStatus === GameStatus.GameOver;
 }
 
 /**
@@ -23,6 +23,7 @@ const STATUS_READY_TO_RETURN: SeatStatus = { text: 'Ready to return', color: 'in
 const STATUS_SITTING_OUT: SeatStatus = { text: 'Sitting out', color: 'subtle', appearance: 'tint' };
 const STATUS_WINNER: SeatStatus = { text: '🏆 Winner', color: 'success', appearance: 'tint' };
 const STATUS_BUSTED: SeatStatus = { text: '💥 Busted', color: 'danger', appearance: 'tint' };
+const STATUS_SURRENDERED: SeatStatus = { text: '🏳️ Surrendered', color: 'subtle', appearance: 'tint' };
 const STATUS_LOSER: SeatStatus = { text: '💔 Loser', color: 'danger', appearance: 'tint' };
 const STATUS_EVEN: SeatStatus = { text: '🤝 Even', color: 'informative', appearance: 'tint' };
 const STATUS_PUSH: SeatStatus = { text: '🤝 Push', color: 'informative', appearance: 'tint' };
@@ -82,6 +83,7 @@ export function seatStatus(player: IPlayer, gameStatus: GameStatus): SeatStatus 
     return cached;
   }
   if (player.isSittingOut) return STATUS_SITTING_OUT;
+  if (player.isSurrendered) return STATUS_SURRENDERED;
   if (roundOver && player.result === 'win') return STATUS_WINNER;
   if (roundOver && player.result === 'loss') return player.isBusted ? STATUS_BUSTED : STATUS_LOSER;
   if (roundOver && player.result === 'push') return isDealer(player) ? STATUS_EVEN : STATUS_PUSH;
@@ -89,4 +91,19 @@ export function seatStatus(player: IPlayer, gameStatus: GameStatus): SeatStatus 
   if (isActive) return player.isNPC ? STATUS_PLAYING : STATUS_YOUR_TURN;
   if (player.isStaying && !roundOver) return STATUS_STANDING;
   return undefined;
+}
+
+/** Human-readable outcome label shown below a settled hand */
+export function formatHandResult(
+  hand: Pick<PlayerHand, 'result' | 'isBusted' | 'isBlackjack' | 'isSurrendered'>,
+): string | undefined {
+  if (!hand.result) return undefined;
+  if (hand.isSurrendered) return 'Surrendered';
+  if (hand.isBusted) return 'Busted';
+  if (hand.result === 'blackjack' || (hand.result === 'win' && hand.isBlackjack)) return 'Blackjack';
+  switch (hand.result) {
+    case 'win': return 'Won';
+    case 'loss': return 'Lost';
+    case 'push': return 'Push';
+  }
 }

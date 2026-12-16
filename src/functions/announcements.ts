@@ -1,6 +1,7 @@
 import { BOTS } from "../characters";
 import { Announcement, GameSnapshot, GameState, PlayerSnapshot, WagerSnapshot, WorkNoticeSnapshot } from "../types";
-import { getPlayerHand, getPlayerHandValue } from "./deck";
+import { getPlayerHands, getPlayerHandValue } from "./deck";
+import { formatNet } from "./format";
 import { allPlayers } from "./playerStore";
 import { roleOf } from "./round";
 import { isRoundOver } from "./seatStatus";
@@ -58,8 +59,12 @@ export function snapshotGame(state: GameState): GameSnapshot {
     workNotices,
     controllingPlayer: state.controllingPlayer,
     players: allPlayers(state.playerStore).map((player): PlayerSnapshot => {
+      const hands = getPlayerHands(state.deck, player.key);
+      const playedHands = hands.filter((item) => item.cards.length > 0 || item.result);
       const handIndex = state.controllingPlayer === player.key ? state.activeHandIndex : 0;
-      const hand = getPlayerHand(state.deck, player.key, handIndex);
+      const hand = hands[handIndex] ?? hands[0];
+      const isSurrendered = Boolean(player.isSurrendered)
+        || (playedHands.length > 0 && playedHands.every((item) => Boolean(item.isSurrendered)));
       return {
         key: player.key,
         title: player.title,
@@ -70,6 +75,9 @@ export function snapshotGame(state: GameState): GameSnapshot {
         isBusted: !!player.isBusted,
         isStaying: !!player.isStaying,
         isBlackjack: !!player.isBlackjack,
+        ...(isSurrendered ? { isSurrendered: true } : {}),
+        ...(playedHands.length > 1 ? { handCount: playedHands.length } : {}),
+        ...(player.net !== undefined ? { net: player.net } : {}),
         isSittingOut: !!player.isSittingOut,
         ...(player.awayTask ? { awayTask: player.awayTask } : {}),
         result: player.result,
@@ -87,6 +95,7 @@ function totalLine(player: PlayerSnapshot, revealDealerTotal: boolean): string |
 /** How one seat's hand ended against the dealer, told in the seat's name */
 function seatResult(player: PlayerSnapshot, dealer: PlayerSnapshot): Announcement | undefined {
   const base = { kind: 'result' as const, category: 'gameplay' as const, playerKey: player.key };
+  const isSplit = (player.handCount ?? 1) > 1;
   switch (player.result) {
     case 'blackjack':
       return { ...base, title: `${player.title} wins!`, subtitle: 'Blackjack', tone: 'success' };
@@ -94,18 +103,28 @@ function seatResult(player: PlayerSnapshot, dealer: PlayerSnapshot): Announcemen
       return {
         ...base,
         title: `${player.title} wins!`,
-        subtitle: dealer.isBusted ? `${dealer.title} busted` : `${player.total} to ${dealer.total}`,
+        subtitle: isSplit
+          ? (player.net !== undefined ? `${formatNet(player.net)} across ${player.handCount} hands` : `Across ${player.handCount} hands`)
+          : (dealer.isBusted ? `${dealer.title} busted` : `${player.total} to ${dealer.total}`),
         tone: 'success',
       };
     case 'push':
-      return { ...base, title: `${player.title} pushes`, subtitle: 'Stake returned', tone: 'info' };
+      return {
+        ...base,
+        title: `${player.title} pushes`,
+        subtitle: isSplit ? `Even across ${player.handCount} hands` : 'Stake returned',
+        tone: 'info',
+      };
     case 'loss':
       return {
         ...base,
         title: `${player.title} loses`,
-        subtitle: player.isBusted ? 'Busted'
+        subtitle: player.isSurrendered ? 'Surrendered'
+          : player.isBusted ? 'Busted'
           : dealer.isBlackjack ? `${dealer.title} has blackjack`
-          : `${dealer.total} to ${player.total}`,
+          : isSplit
+            ? (player.net !== undefined ? `${formatNet(player.net)} across ${player.handCount} hands` : `Across ${player.handCount} hands`)
+            : `${dealer.total} to ${player.total}`,
         tone: 'danger',
       };
     default:

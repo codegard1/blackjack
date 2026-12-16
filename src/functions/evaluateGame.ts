@@ -4,7 +4,7 @@ import { GameState } from "../types";
 import { recordActivity } from "./activity";
 import { getPlayerHands, updateHand } from "./deck";
 import { allPlayers, getPlayer, payoutPlayer, updatePlayerStats } from "./playerStore";
-import { collectAntes, isBot, isDealer, netFor, roundStake, updateBotAccount } from "./round";
+import { collectAntes, isBot, isDealer, isHuman, netFor, playerSeats, roundStake, updateBotAccount } from "./round";
 import { recordSessionSeat } from "./session";
 import { appendBalance } from "./work";
 
@@ -41,14 +41,14 @@ function settleRound(state: GameState): GameState {
   if (state.gameStatusFlag) return state;
 
   let next = state;
+  let anyStakedHand = false;
   for (const player of allPlayers(next.playerStore).filter((p) => !isDealer(p))) {
-    let playedRound = false;
+    let playedStakedRound = false;
     let seatNet = 0;
     const hands = getPlayerHands(next.deck, player.key);
     for (let index = 0; index < hands.length; index++) {
       const hand = hands[index];
       if (!hand.result) continue;
-      playedRound = true;
       const stake = hand.stake ?? roundStake(next, player.key);
       const net = hand.net ?? netFor(hand.result, stake, next.tableRules.blackjackPayout);
       seatNet += net;
@@ -67,24 +67,28 @@ function settleRound(state: GameState): GameState {
       const event = hand.isSurrendered ? 'surrender' : activityEvent(handPlayer);
       next = recordActivity({ ...next, deck, playerStore }, label, description, event, { amount });
 
-      const won = hand.result === 'win' || hand.result === 'blackjack';
-      next = {
-        ...next,
-        playerStore: updatePlayerStats(next.playerStore, player.key, {
-          numberOfGamesLost: hand.result === 'loss' ? 1 : 0,
-          numberOfGamesPlayed: 1,
-          numberOfGamesWon: won ? 1 : 0,
-          numberOfTimesBlackjack: hand.isBlackjack ? 1 : 0,
-          numberOfTimesBusted: hand.isBusted ? 1 : 0,
-          numberOfTimesSurrendered: hand.isSurrendered ? 1 : 0,
-          totalWinnings: Math.max(0, net),
-          netResult: net,
-          winLossRatio: 0,
-        }),
-      };
+      if (stake > 0) {
+        playedStakedRound = true;
+        anyStakedHand = true;
+        const won = hand.result === 'win' || hand.result === 'blackjack';
+        next = {
+          ...next,
+          playerStore: updatePlayerStats(next.playerStore, player.key, {
+            numberOfGamesLost: hand.result === 'loss' ? 1 : 0,
+            numberOfGamesPlayed: 1,
+            numberOfGamesWon: won ? 1 : 0,
+            numberOfTimesBlackjack: hand.isBlackjack ? 1 : 0,
+            numberOfTimesBusted: hand.isBusted ? 1 : 0,
+            numberOfTimesSurrendered: hand.isSurrendered ? 1 : 0,
+            totalWinnings: Math.max(0, net),
+            netResult: net,
+            winLossRatio: 0,
+          }),
+        };
+      }
     }
 
-    if (playedRound) {
+    if (playedStakedRound) {
       const bank = getPlayer(next.playerStore, player.key)!.bank;
       next = {
         ...next,
@@ -101,7 +105,7 @@ function settleRound(state: GameState): GameState {
   }
 
   const dealer = allPlayers(next.playerStore).find(isDealer);
-  if (dealer?.result) {
+  if (dealer?.result && anyStakedHand) {
     const net = dealer.net ?? 0;
     const playerStore = net !== 0 ? payoutPlayer(next.playerStore, dealer.key, net) : next.playerStore;
     next = recordActivity({ ...next, playerStore }, dealer.title, describeResult(dealer), activityEvent(dealer), { amount: net });
@@ -120,8 +124,12 @@ function settleRound(state: GameState): GameState {
     };
   }
 
+  const human = allPlayers(next.playerStore).find(isHuman);
+  const isGameOver = Boolean(human && human.bank < next.minimumBet);
+
   return {
     ...next,
+    gameStatus: isGameOver ? GameStatus.GameOver : next.gameStatus,
     gameStatusFlag: true,
   };
 }
@@ -141,21 +149,20 @@ export function evaluateGame(state: GameState, rng: () => number = () => Math.ra
     case GameStatus.InProgress:
       /* First play of a new game: every player antes the minimum */
       if (state.turnCount === 0) {
-        return {
+        const anted = {
           ...collectAntes({ ...state, pot: 0 }, rng),
           turnCount: 1,
         };
+        const hasActiveSeat = playerSeats(anted).some((p) => !p.isSittingOut);
+        return hasActiveSeat
+          ? anted
+          : { ...anted, controllingPlayer: undefined, gameStatus: GameStatus.GameOver, gameStatusFlag: true };
       }
       return state;
 
     case GameStatus.RoundOver:
-      return settleRound(state);
-
     case GameStatus.GameOver:
-      return {
-        ...state,
-        gameStatus: GameStatus.Init,
-      };
+      return settleRound(state);
 
     default:
       return state;

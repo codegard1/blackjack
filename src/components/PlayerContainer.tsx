@@ -24,7 +24,7 @@ import { LazyBoundary, createLazy } from "./LazyBoundary";
 const CharacterDialog = createLazy(() => import('./CharacterCard').then((m) => ({ default: m.CharacterDialog })));
 import { IPlayerContainerProps } from "../interfaces";
 import { GameStatus } from "../enums";
-import { isRoundOver, isSeatWinner, seatStatus } from "../functions/seatStatus";
+import { formatHandResult, isRoundOver, isSeatWinner, seatStatus } from "../functions/seatStatus";
 import { getPlayerHands } from "../functions/deck";
 
 // Styles
@@ -165,8 +165,6 @@ export const PlayerContainer: React.FC<IPlayerContainerProps> = React.memo((prop
   const isAwaitingDeal = !player.isNPC && !isRoundDealt && gameStatus < GameStatus.RoundOver
     && playerState.currentPlayerKey === playerKey;
 
-  const id = `DeckCalloutTarget-${player.title}`;
-
   // State
   const [isCharacterOpen, setCharacterOpen] = React.useState(false);
   const [hasOpenedCharacter, setHasOpenedCharacter] = React.useState(false);
@@ -228,7 +226,7 @@ export const PlayerContainer: React.FC<IPlayerContainerProps> = React.memo((prop
       )}
 
       <div className={styles.body}>
-        <div id={id} className="player-hand">
+        <div className="player-hand">
           <div className={styles.hands}>
             {hands.map((hand, index) => {
               const isActiveHand = gameState.controllingPlayer === playerKey
@@ -248,8 +246,9 @@ export const PlayerContainer: React.FC<IPlayerContainerProps> = React.memo((prop
                     hidden={hand.cards.length === 0}
                     isSelectable
                     player={player}
+                    label={hands.length > 1 ? `${player.title}'s hand ${index + 1}` : undefined}
                   />
-                  {hand.result && <Text size={200}>{hand.isBusted ? 'Busted' : hand.result === 'blackjack' ? 'Blackjack' : hand.result}</Text>}
+                  {hand.result && <Text size={200}>{formatHandResult(hand)}</Text>}
                 </div>
               );
             })}

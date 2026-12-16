@@ -148,4 +148,70 @@ describe('recommendMove', () => {
     expect(recommendMove({ cards: ['Heart_10'], dealerUpCard: 'Club_9', canDouble: true, canSplit: false })).toBeUndefined();
     expect(recommendMove({ cards: ['Heart_10', 'Spade_6'], dealerUpCard: undefined, canDouble: true, canSplit: false })).toBeUndefined();
   });
+
+  describe('late surrender (canSurrender) (#226)', () => {
+    const move = (
+      cards: string[],
+      dealerUpCard: string,
+      opts: {
+        numberOfDecks?: '1' | '2' | '6' | '8';
+        dealerSoft17?: 'stand' | 'hit';
+        canSplit?: boolean;
+        doubleAfterSplit?: boolean;
+        canSurrender?: boolean;
+      } = {},
+    ) => recommendMove({
+      cards,
+      dealerUpCard,
+      canDouble: true,
+      canSplit: opts.canSplit ?? false,
+      canSurrender: opts.canSurrender ?? true,
+      numberOfDecks: opts.numberOfDecks ?? '6',
+      dealerSoft17: opts.dealerSoft17 ?? 'stand',
+      doubleAfterSplit: opts.doubleAfterSplit ?? false,
+    });
+
+    it('recommends multi-deck S17 surrenders (16 vs 9/10/A, 15 vs 10) and leaves S17 15/17/8-8 vs A untouched', () => {
+      expect(move(['Heart_10', 'Spade_6'], 'Club_9')).toMatchObject({ move: 'surrender', reason: 'Hard 16 vs dealer 9: surrender' });
+      expect(move(['Heart_10', 'Spade_6'], 'Club_10')?.move).toBe('surrender');
+      expect(move(['Heart_10', 'Spade_6'], 'Club_14')?.move).toBe('surrender');
+      expect(move(['Heart_10', 'Spade_5'], 'Club_10')?.move).toBe('surrender');
+
+      // Under S17: 15 vs A hits, 17 vs A stays, 8-8 vs A splits
+      expect(move(['Heart_10', 'Spade_5'], 'Club_14')?.move).toBe('hit');
+      expect(move(['Heart_10', 'Spade_7'], 'Club_14')?.move).toBe('stay');
+      expect(move(['Heart_8', 'Spade_8'], 'Club_14', { canSplit: true })?.move).toBe('split');
+    });
+
+    it('adds H17 surrenders (15 vs A, 17 vs A, and multi-deck 8-8 vs A)', () => {
+      expect(move(['Heart_10', 'Spade_5'], 'Club_14', { dealerSoft17: 'hit' })?.move).toBe('surrender');
+      expect(move(['Heart_10', 'Spade_7'], 'Club_14', { dealerSoft17: 'hit' })?.move).toBe('surrender');
+      expect(move(['Heart_8', 'Spade_8'], 'Club_14', { dealerSoft17: 'hit', canSplit: true }))
+        .toMatchObject({ move: 'surrender', reason: 'Pair of 8s vs dealer ace: surrender' });
+
+      // Two-deck H17 8-8 vs A surrenders without DAS, but splits with DAS; single-deck H17 always splits 8-8 vs A
+      expect(move(['Heart_8', 'Spade_8'], 'Club_14', { numberOfDecks: '2', dealerSoft17: 'hit', canSplit: true, doubleAfterSplit: false })?.move)
+        .toBe('surrender');
+      expect(move(['Heart_8', 'Spade_8'], 'Club_14', { numberOfDecks: '2', dealerSoft17: 'hit', canSplit: true, doubleAfterSplit: true })?.move)
+        .toBe('split');
+      expect(move(['Heart_8', 'Spade_8'], 'Club_14', { numberOfDecks: '1', dealerSoft17: 'hit', canSplit: true })?.move)
+        .toBe('split');
+    });
+
+    it('applies single- and double-deck deviations (16 vs 9 hits in 1-2 decks; 15 vs 10 hits in 1 deck; 7-7 surrenders in 1 deck)', () => {
+      expect(move(['Heart_10', 'Spade_6'], 'Club_9', { numberOfDecks: '1' })?.move).toBe('hit');
+      expect(move(['Heart_10', 'Spade_6'], 'Club_9', { numberOfDecks: '2' })?.move).toBe('hit');
+      expect(move(['Heart_10', 'Spade_5'], 'Club_10', { numberOfDecks: '1' })?.move).toBe('hit');
+      expect(move(['Heart_10', 'Spade_5'], 'Club_10', { numberOfDecks: '2' })?.move).toBe('surrender');
+
+      // Single-deck 7-7 vs 10 (S17/H17) and 7-7 vs A (H17) surrender
+      expect(move(['Heart_7', 'Spade_7'], 'Club_10', { numberOfDecks: '1', canSplit: true })?.move).toBe('surrender');
+      expect(move(['Heart_7', 'Spade_7'], 'Club_14', { numberOfDecks: '1', dealerSoft17: 'hit', canSplit: true })?.move).toBe('surrender');
+      expect(move(['Heart_7', 'Spade_7'], 'Club_14', { numberOfDecks: '1', dealerSoft17: 'stand', canSplit: true })?.move).toBe('hit');
+
+      // Never surrenders soft totals or when canSurrender is false
+      expect(move(['Heart_14', 'Spade_5'], 'Club_10')?.move).toBe('hit');
+      expect(move(['Heart_10', 'Spade_6'], 'Club_10', { canSurrender: false })?.move).toBe('hit');
+    });
+  });
 });

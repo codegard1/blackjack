@@ -9,7 +9,7 @@ import { updatePlayer } from './playerStore';
 import { GameSnapshot, GameState, PlayerSnapshot } from '../types';
 import { diffAnnouncements, snapshotGame } from './announcements';
 import { decideSeatMove } from './round';
-import { isRoundOver, isSeatLoser, seatStatus, seatTag } from './seatStatus';
+import { formatHandResult, isRoundOver, isSeatLoser, seatStatus, seatTag } from './seatStatus';
 import { seededRandom, simulateHistory } from './simulate';
 import { playerDefaults } from '../definitions';
 import { GameReducerAction, IPlayer, IPlayerOptions } from '../interfaces';
@@ -514,6 +514,51 @@ describe('diffAnnouncements', () => {
       expect(diffAnnouncements(snapshot({ controllingPlayer: 'dealer' }, table), nobodyPlayed, true))
         .toEqual([{ title: 'Round over', tone: 'info', category: 'gameplay' }]);
     });
+
+    it('announces Surrendered rather than comparing totals when a hand was surrendered (#224)', () => {
+      const surrendered = ended({
+        chris: { result: 'loss', isSurrendered: true, total: 16, net: -12 },
+        dealer: { result: 'win', total: 14 },
+      });
+      expect(results(surrendered)[0]).toMatchObject({
+        title: 'Chris loses',
+        subtitle: 'Surrendered',
+        tone: 'danger',
+      });
+    });
+
+    it('summarizes split-hand results by aggregate net rather than hand 0 total (#224)', () => {
+      // Hand 0 busted (22), hand 1 won doubled (+$25 net overall vs dealer 18)
+      const splitWin = ended({
+        chris: { result: 'win', total: 22, handCount: 2, net: 25 },
+        dealer: { result: 'loss', total: 18 },
+      });
+      expect(results(splitWin)[0]).toMatchObject({
+        title: 'Chris wins!',
+        subtitle: '+$25 across 2 hands',
+        tone: 'success',
+      });
+
+      const splitEven = ended({
+        chris: { result: 'push', total: 22, handCount: 2, net: 0 },
+        dealer: { result: 'push', total: 18 },
+      });
+      expect(results(splitEven)[0]).toMatchObject({
+        title: 'Chris pushes',
+        subtitle: 'Even across 2 hands',
+        tone: 'info',
+      });
+
+      const splitLoss = ended({
+        chris: { result: 'loss', total: 17, handCount: 2, net: -50 },
+        dealer: { result: 'win', total: 20 },
+      });
+      expect(results(splitLoss)[0]).toMatchObject({
+        title: 'Chris loses',
+        subtitle: '−$50 across 2 hands',
+        tone: 'danger',
+      });
+    });
   });
 
   describe('full-table toast budget', () => {
@@ -651,6 +696,19 @@ describe('seatStatus', () => {
   it('knows which statuses end the round', () => {
     expect(isRoundOver(GameStatus.InProgress)).toBe(false);
     expect(isRoundOver(GameStatus.RoundOver)).toBe(true);
+  });
+
+  it('marks surrendered seats and formats hand result labels consistently (#224)', () => {
+    expect(seatStatus(seat({ isSurrendered: true, isStaying: true }), GameStatus.InProgress)?.text).toBe('🏳️ Surrendered');
+    expect(seatStatus(seat({ result: 'loss', isSurrendered: true }), GameStatus.RoundOver)?.text).toBe('🏳️ Surrendered');
+
+    expect(formatHandResult({})).toBeUndefined();
+    expect(formatHandResult({ result: 'loss', isSurrendered: true })).toBe('Surrendered');
+    expect(formatHandResult({ result: 'loss', isBusted: true })).toBe('Busted');
+    expect(formatHandResult({ result: 'blackjack', isBlackjack: true })).toBe('Blackjack');
+    expect(formatHandResult({ result: 'win' })).toBe('Won');
+    expect(formatHandResult({ result: 'loss' })).toBe('Lost');
+    expect(formatHandResult({ result: 'push' })).toBe('Push');
   });
 });
 

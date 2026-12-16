@@ -127,6 +127,12 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     fontStyle: 'italic',
   },
+  hands: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: tokens.spacingHorizontalS,
+    maxWidth: '100%',
+  },
 });
 
 /**
@@ -134,8 +140,18 @@ const useStyles = makeStyles({
  * and the player's cards when given
  */
 export const SeatChip: React.FC<ISeatChipProps> = React.memo((props) => {
-  const { player, status, total, cards, floating, index, focus, onSelect } = props;
+  const { player, status, total, hand, showTotal, cards, floating, index, focus, onSelect } = props;
   const styles = useStyles();
+
+  const allHands = hand
+    ? [hand, ...(hand.splitHands ?? [])].filter((item) => item.cards.length > 0)
+    : (cards && cards.length > 0 ? [{ cards, handValue: { aceAsEleven: 0, aceAsOne: 0, highest: total ?? 0 } }] : []);
+
+  const totalText = hand && showTotal && allHands.length > 0
+    ? (allHands.length > 1
+      ? `Totals ${allHands.map((item) => item.handValue.highest).join(' · ')}`
+      : `Total ${allHands[0].handValue.highest}`)
+    : (total !== undefined ? `Total ${total}` : undefined);
 
   const className = mergeClasses(
     'seat-chip',
@@ -157,7 +173,7 @@ export const SeatChip: React.FC<ISeatChipProps> = React.memo((props) => {
         <span className={styles.name}>{`${player.title} ($${player.bank || 0})`}</span>
         {character && <span className={mergeClasses('seat-chip-tagline', styles.tagline)}>{character.tagline}</span>}
         {status && <Badge size="small" appearance={status.appearance} color={status.color}>{status.text}</Badge>}
-        {total !== undefined && <span className={styles.total}>{`Total ${total}`}</span>}
+        {totalText !== undefined && <span className={styles.total}>{totalText}</span>}
       </span>
     </span>
   );
@@ -169,7 +185,24 @@ export const SeatChip: React.FC<ISeatChipProps> = React.memo((props) => {
   return (
     <div className={className} style={style} data-focus={focus}>
       {info}
-      {cards && cards.length > 0 && <CardStack cards={cards} hidden={false} isSelectable={false} player={player} variant="mini" />}
+      {allHands.length === 1 && (
+        <CardStack cards={allHands[0].cards} hidden={false} isSelectable={false} player={player} variant="mini" />
+      )}
+      {allHands.length > 1 && (
+        <div className={styles.hands}>
+          {allHands.map((item, handIndex) => (
+            <CardStack
+              key={handIndex}
+              cards={item.cards}
+              hidden={false}
+              isSelectable={false}
+              player={player}
+              variant="mini"
+              label={`${player.title}'s hand ${handIndex + 1}`}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 });

@@ -56,13 +56,21 @@ export type ActivityHand = {
  * Hands are ordered newest first.
  */
 export function groupByHand(entries: ActivityLogEntry[]): ActivityHand[] {
+  const sessions = new Set<number>();
+  for (const entry of entries) {
+    sessions.add(entry.sessionId ?? 1);
+  }
+  const multiSession = sessions.size > 1;
   const hands = new Map<string, ActivityHand>();
   for (const entry of entries) {
+    const session = entry.sessionId ?? 1;
     const isHand = entry.round !== undefined;
-    const key = isHand ? `hand-${entry.round}` : `session-${entry.sessionId ?? 1}`;
+    const key = isHand ? `session-${session}-hand-${entry.round}` : `session-${session}`;
     const hand = hands.get(key) ?? {
       key,
-      label: isHand ? `Hand ${entry.round}` : `Session ${entry.sessionId ?? 1}`,
+      label: isHand
+        ? (multiSession ? `Game ${session} · Hand ${entry.round}` : `Hand ${entry.round}`)
+        : `Session ${session}`,
       entries: [],
       newest: 0,
     };
@@ -90,7 +98,33 @@ interface IActivityLogProps {
   /** the entries to list; the Table passes them in once their toasts have faded out */
   entries: ActivityLogEntry[];
   isOpen: boolean;
+  /** true when TableToasts already announces gameplay outcomes, so live announcements are not repeated */
+  isGameplayToastsEnabled?: boolean;
+  /** true when TableToasts already announces pot contributions/sit-outs/work notices, so live announcements are not repeated */
+  isPotToastsEnabled?: boolean;
 }
+
+const isPotToastedEntry = (entry: ActivityLogEntry): boolean => (
+  entry.event === 'ante'
+  || entry.event === 'bet'
+  || entry.event === 'double'
+  || entry.event === 'split'
+  || (
+    entry.event === 'work'
+    && (
+      entry.description.startsWith('left to work:')
+      || entry.description.endsWith('wants back in')
+      || entry.description.startsWith('returned to the table')
+    )
+  )
+);
+
+const isGameplayToastedEntry = (entry: ActivityLogEntry): boolean => (
+  entry.event === 'win'
+  || entry.event === 'loss'
+  || entry.event === 'push'
+  || entry.event === 'surrender'
+);
 
 /**
  * Whether the drawer is open. It starts as the Open Activity Log by default setting says and
@@ -155,7 +189,12 @@ const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion:
  * its entries beneath the heading. Entries are grouped by hand; each new row slides down in
  * from above. The Table owns whether it is open (see useActivityDrawer).
  */
-export const ActivityLog = React.memo(function ActivityLog({ entries, isOpen }: IActivityLogProps) {
+export const ActivityLog = React.memo(function ActivityLog({
+  entries,
+  isOpen,
+  isGameplayToastsEnabled = false,
+  isPotToastsEnabled = false,
+}: IActivityLogProps) {
 
   const [sort, setSort] = React.useState<SortState>(DEFAULT_SORT);
   const [showContent, setShowContent] = React.useState(isOpen);
@@ -194,14 +233,18 @@ export const ActivityLog = React.memo(function ActivityLog({ entries, isOpen }: 
       setAnnouncement('');
       return;
     }
-    const newEntries = entries.filter((entry) => entry.id > announcedThrough.current);
+    const newEntries = entries.filter((entry) => (
+      entry.id > announcedThrough.current
+      && !(isPotToastsEnabled && isPotToastedEntry(entry))
+      && !(isGameplayToastsEnabled && isGameplayToastedEntry(entry))
+    ));
     announcedThrough.current = latestId;
     if (newEntries.length > 0) {
       setAnnouncement(newEntries.map((entry) => `${entry.name || 'Game'}: ${entry.description}`).join('. '));
     } else if (latestId === 0) {
       setAnnouncement('');
     }
-  }, [entries, latestId]);
+  }, [entries, latestId, isGameplayToastsEnabled, isPotToastsEnabled]);
 
   // Rows that arrive while the log is mounted slide in; the ones already there do not.
   // The mark is dropped once the slide is over, so sorting does not replay it.
