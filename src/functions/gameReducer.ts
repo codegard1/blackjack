@@ -480,7 +480,7 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
       if (!player || !hand) return state;
 
       const stake = hand.stake ?? roundStake(state, key);
-      const returned = Math.floor(stake / 2);
+      const returned = Math.ceil(stake / 2);
       const net = returned - stake;
       const deck = updateHand(state.deck, key, index, (h) => ({
         ...h,

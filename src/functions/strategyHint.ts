@@ -108,6 +108,38 @@ function softPlay(total: number, up: number, { decks, hitsSoft17 }: Table): Play
   return { double: between(up, decks === 6 ? 6 : 5, 6), otherwise: 'hit' };
 }
 
+/**
+ * Whether late surrender beats every other play for the hand. Odd stakes round the refund
+ * up in the player's favor, so surrendering loses at most half the stake and is chosen
+ * whenever playing the hand out expects to lose more than half the stake.
+ */
+function surrenders(
+  total: number,
+  isSoft: boolean,
+  isPair: boolean,
+  pairRank: number,
+  canSplit: boolean,
+  up: number,
+  { decks, hitsSoft17, doubleAfterSplit }: Table,
+): boolean {
+  if (isSoft) return false;
+  // Splitting 8s beats surrendering 16 except against an ace when the dealer hits soft 17
+  // in a multi-deck game (with two decks, double after split tips splitting back ahead).
+  if (isPair && pairRank === 8 && canSplit) {
+    return hitsSoft17 && up === ACE && (decks === 6 || (decks === 2 && !doubleAfterSplit));
+  }
+  if (isPair && canSplit && splitsPair(pairRank, up, { decks, hitsSoft17, doubleAfterSplit })) {
+    return false;
+  }
+  // In a single deck, holding two sevens removes too many of the sevens that could make 21
+  if (isPair && pairRank === 7 && decks === 1 && (up === 10 || (hitsSoft17 && up === ACE))) {
+    return true;
+  }
+  if (total === 17) return hitsSoft17 && up === ACE;
+  if (total === 16) return up === 10 || up === ACE || (up === 9 && decks === 6);
+  if (total === 15) return (up === 10 && decks !== 1) || (hitsSoft17 && up === ACE);
+  return false;
+}
 /** What the chart says for a hard total */
 function hardPlay(total: number, up: number, { decks, hitsSoft17 }: Table): Play {
   if (total >= 17) return { double: false, otherwise: 'stay' };
@@ -154,10 +186,10 @@ export function recommendMove(options: StrategyOptions): StrategyHint | undefine
   let hand = `${isSoft ? 'Soft' : 'Hard'} ${highest}`;
   if (isPair && canSplit) hand = `Pair of ${RANK_NAMES[pairRank] ?? `${pairRank}s`}`;
 
-  if (isPair && canSplit && splitsPair(pairRank, up, table)) {
-    move = 'split';
-  } else if (options.canSurrender && !isSoft && ((highest === 16 && (up === 9 || up === 10 || up === ACE)) || (highest === 15 && up === 10))) {
+  if (options.canSurrender && surrenders(highest, isSoft, isPair, pairRank, canSplit, up, table)) {
     move = 'surrender';
+  } else if (isPair && canSplit && splitsPair(pairRank, up, table)) {
+    move = 'split';
   } else {
     const play = (isPair ? unsplitPair(pairRank, up, table) : undefined)
       ?? (isSoft ? softPlay(highest, up, table) : hardPlay(highest, up, table));

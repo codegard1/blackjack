@@ -1488,10 +1488,11 @@ describe('insurance and late surrender', () => {
     expect(state.gameStatus).toBe(GameStatus.RoundOver);
 
     state = gameReducer(state, { type: GameAction.EvaluateGame });
-    // Stake was $25 -> $12 returned, $13 lost
-    expect(state.playerStore.players.chris.bank).toBe(987);
+    // Stake was $25 -> rounded up in the player's favor: $13 returned, $12 lost
+    expect(state.playerStore.players.chris.bank).toBe(988);
     expect(state.playerStore.players.chris.stats.numberOfTimesSurrendered).toBe(1);
-    expect(state.playerStore.players.dealer.bank).toBe(1013);
+    expect(state.playerStore.players.chris.stats.netResult).toBe(-12);
+    expect(state.playerStore.players.dealer.bank).toBe(1012);
   });
 
   it('does not allow surrender when the rule is off or after hitting', () => {
