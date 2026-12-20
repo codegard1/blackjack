@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import handler, { config } from '../functions/owner';
-import * as google from '../lib/google';
+import * as identity from '../lib/identity';
 import { verifyOwnerId } from '../lib/owner';
 
 const SECRET = 'correct-horse-battery-staple-2026';
-const CLIENT_ID = '1234567890-abcdef.apps.googleusercontent.com';
+const USER_ID = '550e8400-e29b-41d4-a716-446655440000';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -30,20 +30,19 @@ describe('owner function', () => {
     expect(verifyOwnerId(ownerId)).toBe(true);
   });
 
-  it('issues a deterministic signed google owner id and user profile for a valid credential', async () => {
+  it('issues a deterministic signed netlify owner id and user profile for an authenticated session', async () => {
     vi.stubEnv('OWNER_ID_SECRET', SECRET);
-    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', CLIENT_ID);
-    vi.spyOn(google, 'verifyGoogleCredential').mockResolvedValue({
-      sub: '107691503500061507151',
+    vi.spyOn(identity, 'readNetlifyIdentity').mockResolvedValue({
+      id: USER_ID,
       name: 'Chris Odegard',
       email: 'chris@example.com',
-      picture: 'https://lh3.googleusercontent.com/a/avatar',
+      picture: 'https://example.com/avatar.png',
     });
 
     const req = () => new Request('http://localhost/api/owner', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential: 'valid.jwt.token' }),
+      body: JSON.stringify({ provider: 'netlify' }),
     });
 
     const first = await handler(req());
@@ -52,32 +51,31 @@ describe('owner function', () => {
     const firstBody = await first.json();
     const secondBody = await second.json();
     expect(firstBody.ownerId).toBe(secondBody.ownerId);
-    expect(firstBody.ownerId).toMatch(/^google:107691503500061507151\./);
+    expect(firstBody.ownerId).toMatch(new RegExp(`^netlify:${USER_ID}\\.`));
     expect(verifyOwnerId(firstBody.ownerId, SECRET)).toBe(true);
     expect(firstBody.user).toEqual({
       name: 'Chris Odegard',
       email: 'chris@example.com',
-      picture: 'https://lh3.googleusercontent.com/a/avatar',
+      picture: 'https://example.com/avatar.png',
     });
   });
 
-  it('rejects malformed or invalid Google credential requests', async () => {
+  it('rejects malformed or unauthenticated Netlify requests', async () => {
     vi.stubEnv('OWNER_ID_SECRET', SECRET);
-    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', CLIENT_ID);
-    vi.spyOn(google, 'verifyGoogleCredential').mockResolvedValue(undefined);
+    vi.spyOn(identity, 'readNetlifyIdentity').mockResolvedValue(undefined);
 
     const badJson = await handler(new Request('http://localhost/api/owner', { method: 'POST', body: '{nope' }));
     expect(badJson.status).toBe(400);
 
-    const missingCred = await handler(new Request('http://localhost/api/owner', { method: 'POST', body: '{}' }));
-    expect(missingCred.status).toBe(400);
+    const wrongProvider = await handler(new Request('http://localhost/api/owner', { method: 'POST', body: '{}' }));
+    expect(wrongProvider.status).toBe(400);
 
-    const invalidCred = await handler(new Request('http://localhost/api/owner', {
+    const unauthenticated = await handler(new Request('http://localhost/api/owner', {
       method: 'POST',
-      body: JSON.stringify({ credential: 'expired.jwt.token' }),
+      body: JSON.stringify({ provider: 'netlify' }),
     }));
-    expect(invalidCred.status).toBe(401);
-    expect(await invalidCred.json()).toEqual({ error: 'Invalid Google credential.' });
+    expect(unauthenticated.status).toBe(401);
+    expect(await unauthenticated.json()).toEqual({ error: 'Not signed in with Netlify Identity.' });
   });
 
   it('reports a missing secret without issuing anything', async () => {
@@ -86,6 +84,19 @@ describe('owner function', () => {
     const response = await handler();
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: 'Server is not configured.' });
+  });
+
+  it('returns 503 when identity lookup throws unexpectedly', async () => {
+    vi.stubEnv('OWNER_ID_SECRET', SECRET);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(identity, 'readNetlifyIdentity').mockRejectedValue(new Error('identity timeout'));
+
+    const response = await handler(new Request('http://localhost/api/owner', {
+      method: 'POST',
+      body: JSON.stringify({ provider: 'netlify' }),
+    }));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: 'Authentication service unavailable.' });
   });
 
   it('rejects oversized bodies via Content-Length and UTF-8 byte length', async () => {
@@ -97,10 +108,10 @@ describe('owner function', () => {
     }));
     expect(headerTooBig.status).toBe(413);
 
-    // 5000 2-byte characters is < 8192 UTF-16 code units but > 8192 bytes
+    // 600 2-byte characters is < 1024 UTF-16 code units but > 1024 bytes
     const multiByteTooBig = await handler(new Request('http://localhost/api/owner', {
       method: 'POST',
-      body: JSON.stringify({ credential: 'é'.repeat(4500) }),
+      body: JSON.stringify({ provider: 'é'.repeat(600) }),
     }));
     expect(multiByteTooBig.status).toBe(413);
   });

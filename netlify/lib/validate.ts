@@ -47,8 +47,8 @@ const KNOWN_STAT_KEY_SET = new Set<string>(KNOWN_STAT_KEYS);
 
 /**
  * Owner ids are a kind, a colon, an identifier, a dot and a signature (see owner.ts).
- * Today the kind is `browser`; a signed-in identity such as `github:<id>` fits the
- * same shape. This is the cheap shape check; the signature is verified separately.
+ * The kind is `browser` for anonymous play or `netlify` for a signed-in Netlify Identity
+ * account. This is the cheap shape check; the signature is verified separately.
  */
 const OWNER_ID = /^[a-z]{2,16}:[A-Za-z0-9._-]{8,128}$/;
 

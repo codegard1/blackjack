@@ -13,17 +13,17 @@ const SECURITY_HEADERS = {
 };
 
 const PROD_CSP =
-  "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; " +
-  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; " +
-  "img-src 'self' data: https://*.googleusercontent.com; " +
-  "connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; " +
+  "default-src 'self'; script-src 'self'; " +
+  "style-src 'self' 'unsafe-inline'; " +
+  "img-src 'self' data: https:; " +
+  "connect-src 'self'; " +
   "worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 
 const DEV_CSP =
-  "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; " +
-  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; " +
-  "img-src 'self' data: https://*.googleusercontent.com; " +
-  "connect-src 'self' ws: wss: https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; " +
+  "default-src 'self'; script-src 'self' 'unsafe-inline'; " +
+  "style-src 'self' 'unsafe-inline'; " +
+  "img-src 'self' data: https:; " +
+  "connect-src 'self' ws: wss:; " +
   "worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 
 export default defineConfig(({ command, mode }) => {
@@ -32,7 +32,7 @@ export default defineConfig(({ command, mode }) => {
   // .env file (ignored by git; see .env.example) without overwriting explicit shell vars.
   const isDevServer = command === 'serve' && !process.env.VITEST;
   if (isDevServer) {
-    const loaded = loadEnv(mode, process.cwd(), ['MONGODB_', 'OWNER_ID_', 'VITE_GOOGLE_', 'GOOGLE_CLIENT_ID']);
+    const loaded = loadEnv(mode, process.cwd(), ['MONGODB_', 'OWNER_ID_']);
     for (const [key, value] of Object.entries(loaded)) {
       if (process.env[key] === undefined) process.env[key] = value;
     }

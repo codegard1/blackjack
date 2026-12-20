@@ -415,9 +415,21 @@ describe('backlog', () => {
     const chrisBust = hit(w2, 'chris');
     rerender({ state: chrisBust });
     const round2Ready = gameReducer(chrisBust, { type: GameAction.SitOut, playerKey: 'chris', isSittingOut: true });
-    const nextRound = gameReducer(round2Ready, { type: GameAction.Deal });
+    const round2 = gameReducer(round2Ready, { type: GameAction.NewRound });
+    round2.deck = {
+      ...round2.deck,
+      cardKeys: [
+        'Club_7', 'Diamond_10', // dealer: 17
+        'Club_8', 'Diamond_10', // shevek: 18
+        'Club_6', 'Diamond_10', // ogion: 16
+      ],
+    };
+    const nextRound = gameReducer(round2, { type: GameAction.Deal });
     rerender({ state: nextRound });
+    expect(titles(result.current.toasts)).not.toContain('Chris sits out this round');
     expect(result.current.isBacklogged).toBe(false);
+    advance(TOAST_GAP_MS);
+    expect(titles(result.current.toasts)).toContain('Chris sits out this round');
   });
 });
 

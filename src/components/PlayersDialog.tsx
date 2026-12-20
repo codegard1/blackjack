@@ -43,8 +43,8 @@ import { IPlayersDialogProps } from '../interfaces/IPlayersDialogProps';
 import { isWorkTaskId } from '../types';
 import { BalanceChart } from './BalanceChart';
 import { CharacterPortrait } from './CharacterPortrait';
-import { GoogleAccountSection } from './GoogleAccountSection';
 import { LazyBoundary, createLazy } from './LazyBoundary';
+import { NetlifyAccountSection } from './NetlifyAccountSection';
 
 const CharacterDialog = createLazy(() => import('./CharacterCard').then((m) => ({ default: m.CharacterDialog })));
 
@@ -148,7 +148,17 @@ const count = formatCount;
 
 const STAT_HEADINGS = ['Player', 'Hands', 'Won', 'Lost', 'Pushed', 'Win rate', 'Blackjacks', 'Busts', 'Net'];
 
-const PlayersDialogContent: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+type PlayersDialogContentProps = {
+  onClose: () => void;
+  passwordRecovery?: boolean;
+  onPasswordRecoveryDone?: () => void;
+};
+
+const PlayersDialogContent: React.FC<PlayersDialogContentProps> = ({
+  onClose,
+  passwordRecovery,
+  onPasswordRecoveryDone,
+}) => {
   const styles = useStyles();
   const community = useCommunityStats();
 
@@ -253,7 +263,10 @@ const PlayersDialogContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               );
             })() : (
               <>
-            <GoogleAccountSection />
+            <NetlifyAccountSection
+              passwordRecovery={passwordRecovery}
+              onPasswordRecoveryDone={onPasswordRecoveryDone}
+            />
 
             <section aria-labelledby="players-select-heading">
               <Text as="h3" id="players-select-heading" weight="semibold">Playing as</Text>
@@ -422,9 +435,20 @@ const PlayersDialogContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
 /**
  * Choose who plays the next game and which computer players join, add player names, and see everyone's statistics
  */
-export const PlayersDialog: React.FC<IPlayersDialogProps> = ({ open, onOpenChange }) => (
+export const PlayersDialog: React.FC<IPlayersDialogProps> = ({
+  open,
+  onOpenChange,
+  passwordRecovery,
+  onPasswordRecoveryDone,
+}) => (
   <Dialog open={open} onOpenChange={(_, data) => onOpenChange(data.open)}>
-    {open ? <PlayersDialogContent onClose={() => onOpenChange(false)} /> : <React.Fragment />}
+    {open ? (
+      <PlayersDialogContent
+        onClose={() => onOpenChange(false)}
+        passwordRecovery={passwordRecovery}
+        onPasswordRecoveryDone={onPasswordRecoveryDone}
+      />
+    ) : <React.Fragment />}
   </Dialog>
 );
 
