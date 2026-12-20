@@ -1,12 +1,21 @@
 // @vitest-environment node
 import type { Db } from 'mongodb';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CHARACTERS } from '../../src/characters';
 import { emptyTally, type Tally } from '../../src/types/CommunityStats';
 import { advance, aggregateNpcStats, isPlausible, MAX_HANDS_PER_RUN, NPC_IDS, readNpcStats, SNAPSHOT_ID, toTally } from './aggregate';
 import { NPC_LEDGER_COLLECTION, NPC_STATS_COLLECTION, PROFILES_COLLECTION } from './mongo';
 
 type Doc = { _id: string } & Record<string, unknown>;
+
+function readDotted(doc: Record<string, unknown>, path: string): unknown {
+  let value: unknown = doc;
+  for (const part of path.split('.')) {
+    if (typeof value !== 'object' || value === null) return undefined;
+    value = (value as Record<string, unknown>)[part];
+  }
+  return value;
+}
 
 /** Enough of a database for the aggregation: collections of documents keyed by _id */
 function fakeDb(seed: Record<string, Doc[]> = {}) {
@@ -19,9 +28,12 @@ function fakeDb(seed: Record<string, Doc[]> = {}) {
   let writes = 0;
 
   const collection = (name: string) => ({
-    find: (filter: { _id?: { $in: string[] } } = {}) => {
+    find: (filter: { _id?: { $in: string[] }; touchedAt?: { $gt: Date } } = {}) => {
       const ids = filter._id?.$in;
-      const found = [...docs(name).values()].filter((doc) => !ids || ids.includes(doc._id)).map((doc) => structuredClone(doc));
+      const gt = filter.touchedAt?.$gt;
+      const found = [...docs(name).values()]
+        .filter((doc) => (!ids || ids.includes(doc._id)) && (!gt || (doc.touchedAt instanceof Date && doc.touchedAt > gt)))
+        .map((doc) => structuredClone(doc));
       return {
         toArray: () => Promise.resolve(found),
         [Symbol.asyncIterator]: () => {
@@ -29,6 +41,26 @@ function fakeDb(seed: Record<string, Doc[]> = {}) {
           return { next: () => Promise.resolve(each.next()) };
         },
       };
+    },
+    aggregate: (pipeline: [{ $group: Record<string, { $sum: number | string } | null> }]) => {
+      const groupSpec = pipeline[0].$group;
+      const items = [...docs(name).values()];
+      if (items.length === 0) return { toArray: () => Promise.resolve([]) };
+      const row: Record<string, number | null> = { _id: null };
+      for (const [field, expr] of Object.entries(groupSpec)) {
+        if (field === '_id' || !expr) continue;
+        let sum = 0;
+        for (const doc of items) {
+          if (expr.$sum === 1) {
+            sum += 1;
+          } else if (typeof expr.$sum === 'string' && expr.$sum.startsWith('$')) {
+            const val = readDotted(doc, expr.$sum.slice(1));
+            if (typeof val === 'number') sum += val;
+          }
+        }
+        row[field] = sum;
+      }
+      return { toArray: () => Promise.resolve([row]) };
     },
     findOne: ({ _id }: { _id: string }) => Promise.resolve(structuredClone(docs(name).get(_id) ?? null)),
     replaceOne: ({ _id }: { _id: string }, replacement: Record<string, unknown>) => {
@@ -58,8 +90,9 @@ const tally = (hands: number, won = 0, lost = 0, net = 0): Tally => ({
   ...emptyTally(), numberOfGamesPlayed: hands, numberOfGamesWon: won, numberOfGamesLost: lost, netResult: net, totalWinnings: Math.max(0, net),
 });
 
-const owner = (id: string, npcs: Record<string, unknown>): Doc => ({
+const owner = (id: string, npcs: Record<string, unknown>, touchedAt = Date.now()): Doc => ({
   _id: id,
+  touchedAt: new Date(touchedAt),
   profiles: {
     profiles: [
       { id: 'chris', name: 'Chris', createdAt: 0, stats: tally(999, 999) },
@@ -189,6 +222,25 @@ describe('aggregateNpcStats', () => {
     expect((fake.get(NPC_LEDGER_COLLECTION, 'browser:a') as unknown as { npcs: { ogion: { last: Tally } } }).npcs.ogion.last.numberOfGamesPlayed).toBe(10);
   });
 
+  it('skips profiles not touched since before the previous snapshot while preserving ledger totals', async () => {
+    const t0 = 1_700_000_000_000;
+    const t1 = t0 + 1_000_000;
+    const staleTouch = t0 - 10 * 60 * 1000;
+    const fake = fakeDb({
+      [PROFILES_COLLECTION]: [
+        owner('browser:old', { ogion: tally(10, 4, 5) }, staleTouch),
+        owner('browser:active', { ogion: tally(6, 3, 3) }, staleTouch),
+      ],
+    });
+    await aggregateNpcStats(fake.db, { now: t0 });
+
+    fake.set(PROFILES_COLLECTION, owner('browser:active', { ogion: tally(9, 5, 4) }, t1));
+    const result = await aggregateNpcStats(fake.db, { now: t1 });
+    expect(result.owners).toEqual({ seen: 1, changed: 1, refused: 0 });
+    expect(result.added.ogion.numberOfGamesPlayed).toBe(3);
+    expect(result.stats.ogion.numberOfGamesPlayed).toBe(19);
+  });
+
   it('handles more owners than fit in one batch', async () => {
     const owners = Array.from({ length: 1201 }, (_, index) => owner(`browser:${index}`, { dealer: tally(1, 1) }));
     const result = await aggregateNpcStats(fakeDb({ [PROFILES_COLLECTION]: owners }).db);
@@ -211,5 +263,21 @@ describe('readNpcStats', () => {
     expect(forA.stats.ogion.numberOfGamesPlayed).toBe(16);
     expect(forA.counted).toEqual({ ogion: tally(10, 4, 5) });
     expect((await readNpcStats(fake.db, 'browser:new'))!.counted).toEqual({});
+  });
+
+  it('queries snapshot and ledger concurrently', async () => {
+    const events: string[] = [];
+    const findOne = vi.fn(() => {
+      events.push('start');
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          events.push('end');
+          resolve({ _id: SNAPSHOT_ID, generatedAt: 1, stats: {}, npcs: {} });
+        }, 0);
+      });
+    });
+    const db = { collection: () => ({ findOne }) } as unknown as Db;
+    await readNpcStats(db, 'browser:a');
+    expect(events).toEqual(['start', 'start', 'end', 'end']);
   });
 });

@@ -60,10 +60,11 @@ describe('player controls', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Next hand' }));
 
-    expect(dispatch).toHaveBeenCalledWith({
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
       type: GameAction.Deal,
       tableRules: { numberOfDecks: '1', dealerSoft17: 'stand', blackjackPayout: '3:2' },
-    });
+      sitOut: { playerKey: 'chris', isSittingOut: false },
+    }));
   });
 
   it('offers the option to sit out between hands when computer players are available', () => {
@@ -98,11 +99,12 @@ describe('player controls', () => {
     expect(screen.getByRole('button', { name: 'Change players' })).toBeEnabled();
 
     fireEvent.click(sitOutBtn);
-    expect(dispatch).toHaveBeenCalledWith({ type: GameAction.SitOut, playerKey: 'chris', isSittingOut: true });
-    expect(dispatch).toHaveBeenCalledWith({
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
       type: GameAction.Deal,
       tableRules: { numberOfDecks: '1', dealerSoft17: 'stand', blackjackPayout: '3:2' },
-    });
+      sitOut: { playerKey: 'chris', isSittingOut: true },
+    }));
   });
 
   it('offers to rejoin the table or sit out another hand when currently sitting out', () => {
@@ -131,11 +133,12 @@ describe('player controls', () => {
     expect(screen.queryByRole('button', { name: 'Sit out' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Rejoin table' }));
-    expect(dispatch).toHaveBeenCalledWith({ type: GameAction.SitOut, playerKey: 'chris', isSittingOut: false });
-    expect(dispatch).toHaveBeenCalledWith({
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
       type: GameAction.Deal,
       tableRules: { numberOfDecks: '1', dealerSoft17: 'stand', blackjackPayout: '3:2' },
-    });
+      sitOut: { playerKey: 'chris', isSittingOut: false },
+    }));
   });
 
   it('triggers sit out with the O key shortcut and rejoin table with Enter or N key', () => {
@@ -159,7 +162,10 @@ describe('player controls', () => {
 
     // Press O to sit out
     fireEvent.keyDown(window, { key: 'o' });
-    expect(dispatch).toHaveBeenCalledWith({ type: GameAction.SitOut, playerKey: 'chris', isSittingOut: true });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: GameAction.Deal,
+      sitOut: { playerKey: 'chris', isSittingOut: true },
+    }));
 
     // Now state is sitting out
     state.playerStore = updatePlayer(state.playerStore, 'chris', (p) => ({ ...p, isSittingOut: true }));
@@ -174,7 +180,10 @@ describe('player controls', () => {
 
     // Press Enter to rejoin table
     fireEvent.keyDown(window, { key: 'Enter' });
-    expect(dispatch).toHaveBeenCalledWith({ type: GameAction.SitOut, playerKey: 'chris', isSittingOut: false });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: GameAction.Deal,
+      sitOut: { playerKey: 'chris', isSittingOut: false },
+    }));
   });
 
   it('enables gameplay on the human turn', () => {
@@ -380,5 +389,42 @@ describe('strategy hints', () => {
 
     renderHand(['Heart_14', 'Club_7'], 'Diamond_9', { currentPlayerKey: 'dealer' });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('keeps the window keydown listener registered across re-renders while invoking latest handlers', () => {
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+    const keydownCalls = (spy: typeof addSpy) => spy.mock.calls.filter(([type]) => type === 'keydown').length;
+
+    const state1 = gameReducer(createGameState(), { type: GameAction.NewGame, playerKeys: ['chris', 'dealer'] });
+    const dispatch1 = vi.fn();
+    const { rerender } = render(
+      <GameContext.Provider value={state1}>
+        <GameDispatchContext.Provider value={dispatch1}>
+          <ControlPanel playerKey="chris" />
+        </GameDispatchContext.Provider>
+      </GameContext.Provider>,
+    );
+    const initialAdds = keydownCalls(addSpy);
+    const initialRemoves = keydownCalls(removeSpy);
+    expect(initialAdds).toBeGreaterThanOrEqual(1);
+    expect(initialRemoves).toBe(0);
+
+    // Re-render with updated game state and a new dispatch spy; listener stays attached without churn
+    const state2 = { ...state1, pot: 50 };
+    const dispatch2 = vi.fn();
+    rerender(
+      <GameContext.Provider value={state2}>
+        <GameDispatchContext.Provider value={dispatch2}>
+          <ControlPanel playerKey="chris" />
+        </GameDispatchContext.Provider>
+      </GameContext.Provider>,
+    );
+    expect(keydownCalls(addSpy)).toBe(initialAdds);
+    expect(keydownCalls(removeSpy)).toBe(initialRemoves);
+
+    fireEvent.keyDown(window, { key: 'w' });
+    expect(dispatch1).not.toHaveBeenCalled();
+    expect(dispatch2).toHaveBeenCalledWith({ type: GameAction.Bet, playerKey: 'chris', betAmount: state2.minimumBet });
   });
 });

@@ -28,9 +28,15 @@ function measure(element: HTMLElement, root: HTMLElement): Box {
   return { left, top, width: element.offsetWidth, height: element.offsetHeight };
 }
 
+/** Cancel any in-flight Web Animations on a seat slot before starting a new FLIP animation */
+function cancelAnimations(element: HTMLElement): void {
+  element.getAnimations?.().forEach((animation) => animation.cancel());
+}
+
 /** Slide a slot that kept its role from its previous place to its current one */
 function animateShift({ element, from, to }: Move, reduceMotion: boolean): void {
   if (reduceMotion || typeof element.animate !== 'function') return;
+  cancelAnimations(element);
   element.animate(
     [
       { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` },
@@ -48,6 +54,7 @@ function animateMove({ element, from, to, role }: Move, delay: number, reduceMot
   if (reduceMotion || typeof element.animate !== 'function') return;
   if (from.width === 0 || to.width === 0) return;
 
+  cancelAnimations(element);
   const expanding = role === 'focus';
   const scale = from.width / to.width;
   const dx = from.left - to.left;
@@ -64,9 +71,11 @@ function animateMove({ element, from, to, role }: Move, delay: number, reduceMot
     ],
     { duration, delay, easing: expanding ? EXPAND_EASING : COLLAPSE_EASING, fill: 'backwards' },
   );
-  animation.onfinish = () => {
+  const clearOrigin = () => {
     element.style.transformOrigin = '';
   };
+  animation.onfinish = clearOrigin;
+  animation.oncancel = clearOrigin;
 }
 
 /**
@@ -78,15 +87,23 @@ function animateMove({ element, from, to, role }: Move, delay: number, reduceMot
  * slides there. Nothing moves when the root itself
  * changed width, since then the whole table was laid out again.
  * @param rootRef positioned element that contains the seat slots
+ * @param layoutKey optional key describing seat order/roles; when unchanged, skips DOM reads
  */
-export function useSeatFlip(rootRef: React.RefObject<HTMLElement | null>): void {
+export function useSeatFlip(rootRef: React.RefObject<HTMLElement | null>, layoutKey?: string): void {
   const previous = React.useRef(new Map<string, SeatSnapshot>());
   const previousWidth = React.useRef<number>(undefined);
+  const hasMeasured = React.useRef(false);
+  const previousLayoutKey = React.useRef<string | undefined>(undefined);
 
-  // Runs after every render, so each slot is measured where it was just laid out
+  // Runs after layout, skipping DOM reads whenever layoutKey indicates seat slots did not change
   React.useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
+    if (layoutKey !== undefined && hasMeasured.current && previousLayoutKey.current === layoutKey) {
+      return;
+    }
+    hasMeasured.current = true;
+    previousLayoutKey.current = layoutKey;
 
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
     const before = previous.current;

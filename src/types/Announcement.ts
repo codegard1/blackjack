@@ -82,7 +82,11 @@ export type GameSnapshot = {
   gameStatus: GameStatus;
   round: number;
   pot: number;
+  /** highest activity log entry id seen in this snapshot */
+  lastActivityId?: number;
   totalPotContributions: number;
+  /** pot contributions in the log, oldest first */
+  potEntries?: { id: number; amount: number }[];
   /** the wagers in the log, oldest first */
   wagers: WagerSnapshot[];
   /** work notices in the log, oldest first */

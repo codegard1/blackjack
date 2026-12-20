@@ -21,6 +21,7 @@ export const MAX_HANDS_PER_RUN = 50_000;
 export const MAX_NET_PER_HAND = 10_000;
 
 const BATCH_SIZE = 500;
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 /** The keys that only ever grow; netResult is the one that can fall */
 const COUNT_KEYS = TALLY_KEYS.filter((key) => key !== 'netResult');
@@ -41,7 +42,7 @@ export type LedgerDocument = { _id: string; npcs: Record<string, LedgerEntry>; u
 
 export type SnapshotDocument = { _id: string; stats: Record<string, Tally>; generatedAt: number; owners: number };
 
-type ProfilesDocument = { _id: string; profiles?: { profiles?: unknown } };
+type ProfilesDocument = { _id: string; touchedAt?: Date; profiles?: { profiles?: unknown } };
 
 export type AggregateResult = {
   /** every owner's play, summed by character id */
@@ -127,16 +128,24 @@ function npcStatsIn(document: ProfilesDocument): Map<string, unknown> {
   return found;
 }
 
-/** Sum every owner's contribution in the ledger */
+/** Sum every owner's contribution in the ledger using an aggregation pipeline */
 async function sumLedger(db: Db): Promise<{ stats: Record<string, Tally>; owners: number }> {
+  const group: Record<string, unknown> = { _id: null, owners: { $sum: 1 } };
+  for (const id of NPC_IDS) {
+    for (const key of TALLY_KEYS) {
+      group[`${id}__${key}`] = { $sum: `$npcs.${id}.contribution.${key}` };
+    }
+  }
+  const [row] = await db.collection<LedgerDocument>(NPC_LEDGER_COLLECTION)
+    .aggregate<Record<string, number>>([{ $group: group }])
+    .toArray();
   const stats = emptyTallies();
-  let owners = 0;
-  const entries = db.collection<LedgerDocument>(NPC_LEDGER_COLLECTION).find({}, { projection: { npcs: 1 } });
-  for await (const entry of entries) {
-    owners += 1;
+  const owners = row?.owners ?? 0;
+  if (row) {
     for (const id of NPC_IDS) {
-      const contribution = entry.npcs?.[id]?.contribution;
-      if (contribution) addInto(stats[id], contribution);
+      for (const key of TALLY_KEYS) {
+        stats[id][key] = row[`${id}__${key}`] ?? 0;
+      }
     }
   }
   return { stats, owners };
@@ -192,8 +201,16 @@ export async function aggregateNpcStats(db: Db, options: { dryRun?: boolean; now
     if (!dryRun && writes.length > 0) await ledger.bulkWrite(writes, { ordered: false });
   };
 
+  const existing = await db.collection<SnapshotDocument>(NPC_STATS_COLLECTION).findOne(
+    { _id: SNAPSHOT_ID },
+    { projection: { generatedAt: 1 } },
+  );
+  const profileFilter = existing?.generatedAt !== undefined
+    ? { touchedAt: { $gt: new Date(existing.generatedAt - CLOCK_SKEW_MS) } }
+    : {};
+
   let batch: ProfilesDocument[] = [];
-  const documents = db.collection<ProfilesDocument>(PROFILES_COLLECTION).find({}, { projection: { 'profiles.profiles': 1 } });
+  const documents = db.collection<ProfilesDocument>(PROFILES_COLLECTION).find(profileFilter, { projection: { 'profiles.profiles': 1 } });
   for await (const document of documents) {
     batch.push(document);
     if (batch.length >= BATCH_SIZE) {
@@ -224,9 +241,11 @@ export async function aggregateNpcStats(db: Db, options: { dryRun?: boolean; now
  * Undefined until the first run.
  */
 export async function readNpcStats(db: Db, ownerId: string): Promise<CommunityStats | undefined> {
-  const snapshot = await db.collection<SnapshotDocument>(NPC_STATS_COLLECTION).findOne({ _id: SNAPSHOT_ID });
+  const [snapshot, line] = await Promise.all([
+    db.collection<SnapshotDocument>(NPC_STATS_COLLECTION).findOne({ _id: SNAPSHOT_ID }),
+    db.collection<LedgerDocument>(NPC_LEDGER_COLLECTION).findOne({ _id: ownerId }),
+  ]);
   if (!snapshot) return undefined;
-  const line = await db.collection<LedgerDocument>(NPC_LEDGER_COLLECTION).findOne({ _id: ownerId });
   const counted: Record<string, Tally> = {};
   for (const id of NPC_IDS) {
     const last = line?.npcs?.[id]?.last;

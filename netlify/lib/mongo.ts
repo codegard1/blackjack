@@ -13,7 +13,9 @@ export class ConfigError extends Error {}
  * waiting out the driver's thirty second default.
  */
 export const CLIENT_OPTIONS: MongoClientOptions = {
-  maxPoolSize: 10,
+  maxPoolSize: 2,
+  maxIdleTimeMS: 60_000,
+  socketTimeoutMS: 30_000,
   serverSelectionTimeoutMS: 5000,
 };
 

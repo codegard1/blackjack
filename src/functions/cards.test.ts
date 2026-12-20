@@ -51,4 +51,12 @@ describe('cards', () => {
     expect(six).toHaveLength(312);
     expect(new Set(six).size).toBe(312);
   });
+
+  it('returns cached card metadata with stable object references across calls', () => {
+    const first = parseCard('Heart_12');
+    const second = parseCard('Heart_12');
+    expect(second).toBe(first);
+    expect(second.sort).toBe(first.sort);
+    expect(second.suit).toBe(first.suit);
+  });
 });

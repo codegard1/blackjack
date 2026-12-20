@@ -26,25 +26,36 @@ function formatNames(names: string[]): string {
  * Capture the parts of the game state that announcements are derived from
  */
 export function snapshotGame(state: GameState): GameSnapshot {
+  let totalPotContributions = 0;
+  const potEntries: { id: number; amount: number }[] = [];
+  const wagers: WagerSnapshot[] = [];
+  const workNotices: WorkNoticeSnapshot[] = [];
+  for (const entry of state.activityLog) {
+    const amount = entry.amount ?? 0;
+    if (
+      (entry.event === 'ante' || entry.event === 'bet' || entry.event === 'double' || entry.event === 'split')
+      && amount < 0
+    ) {
+      const contribution = -amount;
+      totalPotContributions += contribution;
+      potEntries.push({ id: entry.id, amount: contribution });
+      if (isWagerEvent(entry.event)) {
+        wagers.push({ id: entry.id, name: entry.name, description: entry.description, amount: contribution });
+      }
+    } else if (entry.event === 'work' && isWorkNoticeDescription(entry.description)) {
+      workNotices.push({ id: entry.id, name: entry.name, description: entry.description });
+    }
+  }
+  const lastActivityId = state.activityLog.at(-1)?.id ?? 0;
   return {
     gameStatus: state.gameStatus,
     round: state.round,
     pot: state.pot,
-    totalPotContributions: state.activityLog.reduce((total, entry) => (
-      entry.event === 'ante' || entry.event === 'bet' || entry.event === 'double' || entry.event === 'split'
-        ? total + Math.max(0, -(entry.amount ?? 0))
-        : total
-    ), 0),
-    wagers: state.activityLog.flatMap((entry): WagerSnapshot[] => (
-      isWagerEvent(entry.event) && (entry.amount ?? 0) < 0
-        ? [{ id: entry.id, name: entry.name, description: entry.description, amount: -(entry.amount ?? 0) }]
-        : []
-    )),
-    workNotices: state.activityLog.flatMap((entry): WorkNoticeSnapshot[] => (
-      entry.event === 'work' && isWorkNoticeDescription(entry.description)
-        ? [{ id: entry.id, name: entry.name, description: entry.description }]
-        : []
-    )),
+    lastActivityId,
+    totalPotContributions,
+    potEntries,
+    wagers,
+    workNotices,
     controllingPlayer: state.controllingPlayer,
     players: allPlayers(state.playerStore).map((player): PlayerSnapshot => {
       const handIndex = state.controllingPlayer === player.key ? state.activeHandIndex : 0;
@@ -144,20 +155,35 @@ function resultAnnouncements(next: GameSnapshot): Announcement[] {
 export function diffAnnouncements(prev: GameSnapshot, next: GameSnapshot, revealDealerTotal: boolean): Announcement[] {
   const announcements: Announcement[] = [];
   const before = new Map(prev.players.map((player) => [player.key, player] as const));
-  const logRestarted = next.totalPotContributions < prev.totalPotContributions;
-  const potContribution = logRestarted
-    ? next.totalPotContributions
-    : next.totalPotContributions - prev.totalPotContributions;
+  const hasIds = prev.lastActivityId !== undefined && next.lastActivityId !== undefined && next.potEntries !== undefined;
+  const logRestarted = hasIds
+    ? next.lastActivityId! < prev.lastActivityId!
+    : next.totalPotContributions < prev.totalPotContributions;
+  let potContribution = 0;
+  if (hasIds) {
+    const cutoff = logRestarted ? 0 : prev.lastActivityId!;
+    for (const entry of next.potEntries!) {
+      if (entry.id > cutoff) potContribution += entry.amount;
+    }
+  } else {
+    potContribution = logRestarted
+      ? next.totalPotContributions
+      : next.totalPotContributions - prev.totalPotContributions;
+  }
   const newRound = next.round !== prev.round;
   // Compare round numbers too: a natural blackjack can end one round and start the next within a single action
   const roundJustEnded = isRoundOver(next.gameStatus) && (!isRoundOver(prev.gameStatus) || newRound);
 
   const prevWorkNotices = prev.workNotices ?? [];
   const nextWorkNotices = next.workNotices ?? [];
-  const lastWorkId = prevWorkNotices.at(-1)?.id ?? 0;
-  const newWorkNotices = logRestarted || (nextWorkNotices.at(-1)?.id ?? 0) < lastWorkId
-    ? nextWorkNotices
-    : nextWorkNotices.filter((notice) => notice.id > lastWorkId);
+  const newWorkNotices = hasIds
+    ? (logRestarted ? nextWorkNotices : nextWorkNotices.filter((notice) => notice.id > prev.lastActivityId!))
+    : (() => {
+        const lastWorkId = prevWorkNotices.at(-1)?.id ?? 0;
+        return logRestarted || (nextWorkNotices.at(-1)?.id ?? 0) < lastWorkId
+          ? nextWorkNotices
+          : nextWorkNotices.filter((notice) => notice.id > lastWorkId);
+      })();
   for (const notice of newWorkNotices) {
     const botKey = BOTS.find((bot) => bot.name === notice.name)?.id
       ?? next.players.find((player) => player.title === notice.name)?.key;
@@ -174,9 +200,11 @@ export function diffAnnouncements(prev: GameSnapshot, next: GameSnapshot, reveal
 
   // A single wager keeps its own wording; antes and multiple contributions merge into one pot toast
   const lastWagerId = prev.wagers.at(-1)?.id ?? 0;
-  const newWagers = logRestarted || (next.wagers.at(-1)?.id ?? 0) < lastWagerId
-    ? next.wagers
-    : next.wagers.filter((wager) => wager.id > lastWagerId);
+  const newWagers = hasIds
+    ? (logRestarted ? next.wagers : next.wagers.filter((wager) => wager.id > prev.lastActivityId!))
+    : (logRestarted || (next.wagers.at(-1)?.id ?? 0) < lastWagerId
+        ? next.wagers
+        : next.wagers.filter((wager) => wager.id > lastWagerId));
   const wagered = newWagers.reduce((total, wager) => total + wager.amount, 0);
   const anted = Math.max(0, potContribution - wagered);
 

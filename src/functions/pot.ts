@@ -11,9 +11,20 @@ const isPotEvent = (event: string | undefined): boolean => event === 'ante' || e
  * @param state current game state
  */
 export function potBreakdown(state: GameState): PotShare[] {
-  const sessionId = state.activityLog.at(-1)?.sessionId;
+  const { activityLog } = state;
+  if (activityLog.length === 0) return [];
+  const sessionId = activityLog[activityLog.length - 1].sessionId;
+  let start = activityLog.length - 1;
+  while (start > 0) {
+    const prev = activityLog[start - 1];
+    if (prev.sessionId !== sessionId || prev.round !== state.round) break;
+    start -= 1;
+  }
+
+  const players = allPlayers(state.playerStore);
   const shares = new Map<string, PotShare>();
-  for (const entry of state.activityLog) {
+  for (let i = start; i < activityLog.length; i += 1) {
+    const entry = activityLog[i];
     const amount = -(entry.amount ?? 0);
     if (entry.round !== state.round || entry.sessionId !== sessionId || !isPotEvent(entry.event) || amount <= 0) continue;
     const share = shares.get(entry.name);
@@ -23,7 +34,7 @@ export function potBreakdown(state: GameState): PotShare[] {
       shares.set(entry.name, {
         name: entry.name,
         amount,
-        playerKey: allPlayers(state.playerStore).find((player) => player.title === entry.name)?.key,
+        playerKey: players.find((player) => player.title === entry.name)?.key,
       });
     }
   }

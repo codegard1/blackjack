@@ -37,12 +37,16 @@ export const CARD_SUITS: Record<SuitName, IPlayingCardSuit> = {
   },
 };
 
+const parsedCardCache = new Map<PlayingCardKey, PlayingCardData>();
+
 /** Parse a card key such as `Heart_12` or `Spade_14_2` into display metadata */
 export function parseCard(key: PlayingCardKey): PlayingCardData {
+  const cached = parsedCardCache.get(key);
+  if (cached) return cached;
   const [suit, sortValue] = key.split('_');
   const rank = Number(sortValue);
   const description = CardTuple[rank];
-  return {
+  const parsed: PlayingCardData = {
     key,
     suit: CARD_SUITS[suit as SuitName],
     description,
@@ -51,6 +55,8 @@ export function parseCard(key: PlayingCardKey): PlayingCardData {
       value: rank,
     },
   };
+  parsedCardCache.set(key, parsed);
+  return parsed;
 }
 
 /** Human-readable card name, e.g. `Queen of Hearts` */
