@@ -7,9 +7,10 @@ import { Card, FluentProvider, Text, makeStyles, tokens } from '@fluentui/react-
 // Local Resources
 import './App.css';
 import { AppHeader, Table } from './components';
+import { LazyBoundary, createLazy } from './components/LazyBoundary';
 
-const OptionsPanel = React.lazy(() => import('./components/OptionsPanel').then((m) => ({ default: m.OptionsPanel })));
-const PlayersDialog = React.lazy(() => import('./components/PlayersDialog').then((m) => ({ default: m.PlayersDialog })));
+const OptionsPanel = createLazy(() => import('./components/OptionsPanel').then((m) => ({ default: m.OptionsPanel })));
+const PlayersDialog = createLazy(() => import('./components/PlayersDialog').then((m) => ({ default: m.PlayersDialog })));
 import { GameContext, GameDispatchContext, GameStatusContext, PlayersDialogContext, ProfileContext, ProfileDispatchContext, SettingContext, SettingDispatchContext, useSettingContext } from './context';
 import { GameAction, GameStatus } from './enums';
 import { allPlayers, botAccountsFor, collectStats, defaultProfileState, diffStats, gameReducer, isBetweenHands, loadGameState, loadProfiles, loadSettings, profileReducer, rosterSignature, saveGameState, saveProfiles, saveSettings, seatsFor, settingReducer, signOutNetlify, stampAction, useCommunitySync, useGameSync, useNetlifyAuth, useProfileSync, useSettingSync, useTabLock } from './functions';
@@ -52,17 +53,19 @@ const ActiveGame: React.FC = () => {
   // every action is given its time and a random seed here, so the reducer needs neither the clock nor Math.random
   const gameDispatch = React.useCallback((action: GameReducerAction) => dispatchGame(stampAction(action)), []);
   const [profiles, profileDispatch] = React.useReducer(profileReducer, undefined, loadProfiles);
-  // The Players dialog opens from the header and from the end-of-hand controls
+  // The Players dialog and Options drawer open from the header and end-of-hand controls
   const [isPlayersOpen, setPlayersOpen] = React.useState(false);
   const [hasOpenedPlayers, setHasOpenedPlayers] = React.useState(false);
   const [isPasswordRecovery, setPasswordRecovery] = React.useState(false);
-  const [hasOpenedOptions, setHasOpenedOptions] = React.useState(settings.isOptionsPanelVisible);
-  if (settings.isOptionsPanelVisible && !hasOpenedOptions) {
-    setHasOpenedOptions(true);
-  }
+  const [isOptionsOpen, setOptionsOpen] = React.useState(false);
+  const [hasOpenedOptions, setHasOpenedOptions] = React.useState(false);
   const openPlayers = React.useCallback(() => {
     setHasOpenedPlayers(true);
     setPlayersOpen(true);
+  }, []);
+  const toggleOptions = React.useCallback(() => {
+    setHasOpenedOptions(true);
+    setOptionsOpen((open) => !open);
   }, []);
 
   // Persist game and player profiles so a reload resumes where the player left off.
@@ -194,24 +197,24 @@ const ActiveGame: React.FC = () => {
           <GameStatusContext.Provider value={gameState.gameStatus}>
           <GameDispatchContext.Provider value={gameDispatch}>
             <PlayersDialogContext.Provider value={openPlayers}>
-              <AppHeader />
+              <AppHeader isOptionsOpen={isOptionsOpen} onToggleOptions={toggleOptions} />
               {hasOpenedOptions && (
-                <React.Suspense fallback={null}>
-                  <OptionsPanel />
-                </React.Suspense>
+                <LazyBoundary label="Settings" open={isOptionsOpen} onDismiss={() => setOptionsOpen(false)}>
+                  <OptionsPanel open={isOptionsOpen} onOpenChange={setOptionsOpen} />
+                </LazyBoundary>
               )}
               <div className="app-content">
                 <Table />
               </div>
               {hasOpenedPlayers && (
-                <React.Suspense fallback={null}>
+                <LazyBoundary label="Players" open={isPlayersOpen} onDismiss={() => setPlayersOpen(false)}>
                   <PlayersDialog
                     open={isPlayersOpen}
                     onOpenChange={setPlayersOpen}
                     passwordRecovery={isPasswordRecovery}
                     onPasswordRecoveryDone={() => setPasswordRecovery(false)}
                   />
-                </React.Suspense>
+                </LazyBoundary>
               )}
             </PlayersDialogContext.Provider>
           </GameDispatchContext.Provider>

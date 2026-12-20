@@ -1,7 +1,7 @@
 {
   "description": "Chris's own blackjack game, made for fun",
   "author": "Chris Odegard <c.odegard@gmail.com>",
-  "version": "2.5.10",
+  "version": "2.5.11",
   "private": true,
   "type": "module",
   "repository": {
@@ -26,7 +26,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint \"src/**/*.{ts,tsx}\" \"netlify/**/*.ts\"",
+    "lint": "eslint \"src/**/*.{ts,tsx}\" \"netlify/**/*.ts\" vite.config.ts manifest.test.ts eslint.config.js \"scripts/*.mjs\"",
     "portraits": "node scripts/build-portraits.mjs",
     "animations": "node scripts/build-haber-animations.mjs && node scripts/build-faxe-animations.mjs && node scripts/build-ogion-animations.mjs && node scripts/build-shevek-animations.mjs && node scripts/build-genly-ai-animations.mjs",
     "simulate-history": "node scripts/simulate-history.mjs",

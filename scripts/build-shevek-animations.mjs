@@ -94,31 +94,6 @@ function withHeadOffset(dx, dy) {
   return out;
 }
 
-/**
- * Repositions brows on open forehead skin without corrupting y=6 hair bangs
- * (x=7..8, x=12..14, x=16..17). Call BEFORE setGaze(..., 'up-right').
- */
-function setBrows(grid, leftDy = 0, rightDy = 0, dx = 0, dy = 0) {
-  for (const x of [9, 10, 11, 15]) {
-    setPx(grid, x + dx, 6 + dy, 's');
-  }
-  fillRect(grid, 8 + dx, 7 + dy, 8, 1, 's');
-
-  if (leftDy < 0) {
-    setPx(grid, 10 + dx, 6 + dy, 'h');
-    setPx(grid, 9 + dx, 7 + dy, 'h');
-  } else if (leftDy > 0) {
-    patch(grid, 9 + dx, 7 + dy, ['hh']);
-  }
-
-  if (rightDy > 0) {
-    patch(grid, 13 + dx, 7 + dy, ['hh']);
-  } else if (rightDy < 0) {
-    setPx(grid, 15 + dx, 6 + dy, 'S');
-  }
-  return grid;
-}
-
 /** Applies concentrated lowered brows across open y=7 forehead skin. */
 function setFocusBrows(grid, dx = 0, dy = 0) {
   patch(grid, 9 + dx, 7 + dy, ['hh']);

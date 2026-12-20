@@ -11,7 +11,6 @@ export * from './IProfileAction';
 export * from './IPlayingCardSort';
 export * from './IPlayingCardSuit';
 export * from './ISettingReducerAction';
-export * from './ISettingStoreProps';
 export * from './IStatusDisplayProps';
 export * from './IPlayersDialogProps';
 export * from './ISeatChipProps';

@@ -20,10 +20,11 @@ import {
 import { BookOpen24Regular, Info24Regular, People24Regular, Settings24Regular } from '@fluentui/react-icons';
 
 // Local Resources
-import { usePlayersDialog, useSettingContext } from '../context';
+import { usePlayersDialog } from '../context';
 import { AppLogo } from './AppLogo';
+import { LazyBoundary, createLazy } from './LazyBoundary';
 
-const RulesDialog = React.lazy(() => import('./RulesDialog').then((m) => ({ default: m.RulesDialog })));
+const RulesDialog = createLazy(() => import('./RulesDialog').then((m) => ({ default: m.RulesDialog })));
 import { PAGE_GUTTER } from '../theme/layout';
 import { description, repository, version } from '../../package.json';
 
@@ -89,12 +90,16 @@ const useStyles = makeStyles({
 
 const repositoryUrl = typeof repository === 'string' ? repository : repository.url;
 
+export interface IAppHeaderProps {
+  isOptionsOpen?: boolean;
+  onToggleOptions?: () => void;
+}
+
 /**
  * Sticky app bar with the app name, an About dialog, and the settings toggle
  */
-export const AppHeader: React.FC = () => {
+export const AppHeader: React.FC<IAppHeaderProps> = React.memo(({ isOptionsOpen = false, onToggleOptions }) => {
   const styles = useStyles();
-  const { settings, toggleSetting } = useSettingContext();
 
   const openPlayers = usePlayersDialog();
   const [isRulesOpen, setRulesOpen] = React.useState(false);
@@ -103,9 +108,6 @@ export const AppHeader: React.FC = () => {
     setHasOpenedRules(true);
     setRulesOpen(true);
   };
-
-  const toggleOptionsPanel = () =>
-    toggleSetting({ key: 'isOptionsPanelVisible', value: !settings.isOptionsPanelVisible });
 
   return (
     <header className={styles.header}>
@@ -119,9 +121,9 @@ export const AppHeader: React.FC = () => {
           <Button appearance="subtle" aria-label="Blackjack rules" icon={<BookOpen24Regular />} onClick={openRules} />
         </Tooltip>
         {hasOpenedRules && (
-          <React.Suspense fallback={null}>
+          <LazyBoundary label="Blackjack rules" open={isRulesOpen} onDismiss={() => setRulesOpen(false)}>
             <RulesDialog open={isRulesOpen} onOpenChange={setRulesOpen} />
-          </React.Suspense>
+          </LazyBoundary>
         )}
         <Tooltip content="Players" relationship="label">
           <Button appearance="subtle" aria-label="Players" icon={<People24Regular />} onClick={openPlayers} />
@@ -172,9 +174,9 @@ export const AppHeader: React.FC = () => {
         </Dialog>
 
         <Tooltip content="Settings" relationship="label">
-          <Button appearance="subtle" icon={<Settings24Regular />} onClick={toggleOptionsPanel} aria-expanded={settings.isOptionsPanelVisible} />
+          <Button appearance="subtle" icon={<Settings24Regular />} onClick={onToggleOptions} aria-expanded={isOptionsOpen} />
         </Tooltip>
       </div>
     </header>
   );
-}
+});

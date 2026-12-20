@@ -9,7 +9,7 @@ import { debugLog } from "./debugLog";
 import { recordActivity } from "./activity";
 import {
   appendCardsToHand, clearAllHands, createDeck, dealCards, drawCards, getPlayerHand, getPlayerHands, getPlayerHandValue,
-  selectCard, shuffleDeck, splitPlayerHand, syncDeckHands, unselectCard, updateHand,
+  shuffleDeck, splitPlayerHand, syncDeckHands, updateHand,
 } from "./deck";
 import { restoreGameState } from "./persistence";
 import {
@@ -89,11 +89,6 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
   // Respond to action dispatch. Inside each case the action is known to be of that type.
   switch (action.type) {
 
-    // Toggle visibility of the spinner
-    case GameAction.SetSpinnerVisible: {
-      return { ...state, isSpinnerVisible: !state.isSpinnerVisible };
-    }
-
     case GameAction.Bet: {
       if (state.isInsuranceOpen) return state;
       const { playerKey, betAmount } = action;
@@ -172,8 +167,6 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
         playerStore,
         botAccounts: nextAccounts,
         pot: 0,
-        winner: undefined,
-        loser: undefined,
         gameStatusFlag: false,
         deck,
         controllingPlayer: undefined,
@@ -284,11 +277,6 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
         : advanceTurn(next, stayingPlayerKey, stayingHandIndex);
     }
 
-    // Select a card
-    case GameAction.Select: {
-      return { ...state, deck: selectCard(state.deck, action.cardKey) };
-    }
-
     case GameAction.SitOut: {
       const human = allPlayers(state.playerStore).find((p) => !p.isNPC && !isDealer(p));
       const key = action.playerKey ?? human?.key ?? state.playerStore.currentPlayerKey;
@@ -301,11 +289,6 @@ function applyAction(state: GameState, action: GameReducerAction, rng: () => num
         ...state,
         playerStore: updatePlayer(state.playerStore, key, (p) => ({ ...p, isSittingOut })),
       };
-    }
-
-    // Unselect a card
-    case GameAction.Unselect: {
-      return { ...state, deck: unselectCard(state.deck, action.cardKey) };
     }
 
     // Draw card(s) from the deck

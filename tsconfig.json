@@ -23,6 +23,7 @@
   "include": [
     "src",
     "netlify",
-    "vite.config.ts"
+    "vite.config.ts",
+    "manifest.test.ts"
   ]
 }

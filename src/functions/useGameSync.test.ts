@@ -87,7 +87,7 @@ describe('useGameSync', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
 
     vi.useFakeTimers();
-    act(() => result.current.dispatch({ type: GameAction.SetSpinnerVisible }));
+    act(() => result.current.dispatch({ type: GameAction.RestoreGame, snapshot: gameSnapshot(result.current.state) }));
     await act(async () => { await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS); });
     expect(fetch).toHaveBeenCalledTimes(2);
 

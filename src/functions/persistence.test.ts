@@ -294,8 +294,16 @@ describe('persistence', () => {
     expect(restored?.gameStatus).toBe(dealt.gameStatus);
     expect(restored?.playerStore.players.chris.bank).toBe(dealt.playerStore.players.chris.bank);
     expect(restored?.deck.playerHands.chris.cards).toEqual(dealt.deck.playerHands.chris.cards);
-    expect(restored?.isSpinnerVisible).toBe(false);
     expect(restored && gameSnapshot(restored)).toEqual(snapshot);
+
+    const legacySnapshot = {
+      ...JSON.parse(JSON.stringify(snapshot)),
+      deck: { ...snapshot.deck, drawnKeys: ['Spade_14'], selectedKeys: ['Club_2'] },
+      game: { ...snapshot.game, winner: 'chris', loser: 'dealer' },
+    };
+    const restoredLegacy = restoreGameState(legacySnapshot);
+    expect(restoredLegacy?.deck.cardKeys).toEqual(snapshot.deck.cardKeys);
+    expect(restoredLegacy && gameSnapshot(restoredLegacy)).toEqual(snapshot);
 
     expect(restoreGameState(undefined)).toBeUndefined();
     expect(restoreGameState({ ...snapshot, deck: { cardKeys: [] } })).toBeUndefined();
@@ -309,13 +317,13 @@ describe('persistence', () => {
     expect(bounded.map((entry) => entry.id)).toEqual([7, 8, 9, 10, 11]);
   });
 
-  it('merges saved settings over defaults and always starts with the options panel closed', () => {
-    saveSettings({ ...settingDefaults, isActivityLogVisible: true, isOptionsPanelVisible: true });
-    localStorage.setItem(StoreName.SETTINGSTORE, JSON.stringify({ isActivityLogVisible: true, bogus: 'x', isSplashScreenVisible: false }));
+  it('merges saved settings over defaults and drops unknown or legacy keys', () => {
+    saveSettings({ ...settingDefaults, isActivityLogVisible: true });
+    localStorage.setItem(StoreName.SETTINGSTORE, JSON.stringify({ isActivityLogVisible: true, isOptionsPanelVisible: true, bogus: 'x', isSplashScreenVisible: false }));
 
     const loaded = loadSettings();
     expect(loaded.isActivityLogVisible).toBe(true);
-    expect(loaded.isOptionsPanelVisible).toBe(false);
+    expect(loaded).not.toHaveProperty('isOptionsPanelVisible');
     expect(loaded).not.toHaveProperty('bogus');
     expect(loaded).not.toHaveProperty('isSplashScreenVisible');
   });

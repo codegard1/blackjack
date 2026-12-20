@@ -169,7 +169,7 @@ export const SeatChip: React.FC<ISeatChipProps> = React.memo((props) => {
   return (
     <div className={className} style={style} data-focus={focus}>
       {info}
-      {cards && cards.length > 0 && <CardStack cards={cards} hidden={false} isSelectable={false} player={player} title={player.title} variant="mini" />}
+      {cards && cards.length > 0 && <CardStack cards={cards} hidden={false} isSelectable={false} player={player} variant="mini" />}
     </div>
   );
 });

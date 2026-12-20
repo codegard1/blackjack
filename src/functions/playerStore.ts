@@ -311,20 +311,6 @@ export function setCurrentPlayer(store: IPlayerStoreState, key: PlayerKey | unde
 }
 
 /**
- * Cycle currentPlayerKey to the next seat and start their turn, wrapping to the first seat after the last.
- * @param store - Current player store
- * @returns A new store with the next player active, or `store` unchanged if no one is seated
- */
-export function advancePlayer(store: IPlayerStoreState): IPlayerStoreState {
-  const keys = activePlayerKeys(store);
-  if (keys.length === 0) return store;
-  const index = keys.findIndex((key) => key === store.currentPlayerKey);
-  const nextIndex = index + 1 >= keys.length ? 0 : index + 1;
-  const nextKey = keys[nextIndex];
-  return startPlayerTurn({ ...store, currentPlayerKey: nextKey }, nextKey);
-}
-
-/**
  * Calculate win/loss ratio, treating zero wins or losses as 1.
  * @param stats - Player stats containing `numberOfGamesWon` and `numberOfGamesLost`
  * @returns Wins divided by losses

@@ -68,30 +68,12 @@ function parseSvgRgba(svgFileName: string): Uint8ClampedArray {
   expect(svgHeader).toMatch(/\bheight="24"/);
 
   const rgba = new Uint8ClampedArray(PIXEL_COUNT * 4);
-  const rectRe = /<rect\s+([^>]+?)\/>/g;
+  const elementRe = /<(rect|path)\s+([^>]+?)\/>/g;
+  const subpathRe = /M(\d+)\s+(\d+)h(\d+)v(\d+)H\1z/g;
   let rectCount = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = rectRe.exec(svg)) !== null) {
-    rectCount += 1;
-    const attrs: Record<string, string> = {};
-    const attrRe = /([a-zA-Z0-9-]+)="([^"]+)"/g;
-    let attrMatch: RegExpExecArray | null;
-    while ((attrMatch = attrRe.exec(match[1])) !== null) {
-      attrs[attrMatch[1]] = attrMatch[2];
-    }
-
-    expect(attrs.fill).toMatch(/^#[0-9a-f]{6}$/i);
-    const hex = Number.parseInt(attrs.fill.slice(1), 16);
-    const r = (hex >> 16) & 0xff;
-    const g = (hex >> 8) & 0xff;
-    const b = hex & 0xff;
-
-    const x0 = Number(attrs.x ?? 0);
-    const y0 = Number(attrs.y ?? 0);
-    const w = Number(attrs.width);
-    const h = Number(attrs.height);
-
+  const paintRect = (x0: number, y0: number, w: number, h: number, r: number, g: number, b: number) => {
     expect(Number.isInteger(x0) && Number.isInteger(y0)).toBe(true);
     expect(Number.isInteger(w) && Number.isInteger(h)).toBe(true);
     expect(w).toBeGreaterThan(0);
@@ -108,6 +90,34 @@ function parseSvgRgba(svgFileName: string): Uint8ClampedArray {
         rgba[off + 1] = g;
         rgba[off + 2] = b;
         rgba[off + 3] = 255;
+      }
+    }
+  };
+
+  while ((match = elementRe.exec(svg)) !== null) {
+    const [, tag, rawAttrs] = match;
+    const attrs: Record<string, string> = {};
+    const attrRe = /([a-zA-Z0-9-]+)="([^"]+)"/g;
+    let attrMatch: RegExpExecArray | null;
+    while ((attrMatch = attrRe.exec(rawAttrs)) !== null) {
+      attrs[attrMatch[1]] = attrMatch[2];
+    }
+
+    expect(attrs.fill).toMatch(/^#[0-9a-f]{6}$/i);
+    const hex = Number.parseInt(attrs.fill.slice(1), 16);
+    const r = (hex >> 16) & 0xff;
+    const g = (hex >> 8) & 0xff;
+    const b = hex & 0xff;
+
+    if (tag === 'rect') {
+      rectCount += 1;
+      paintRect(Number(attrs.x ?? 0), Number(attrs.y ?? 0), Number(attrs.width), Number(attrs.height), r, g, b);
+    } else {
+      let subMatch: RegExpExecArray | null;
+      subpathRe.lastIndex = 0;
+      while ((subMatch = subpathRe.exec(attrs.d ?? '')) !== null) {
+        rectCount += 1;
+        paintRect(Number(subMatch[1]), Number(subMatch[2]), Number(subMatch[3]), Number(subMatch[4]), r, g, b);
       }
     }
   }
@@ -1059,18 +1069,18 @@ describe('Tier 4 — Real-World Application Scenarios', () => {
       const cardCanvas = cardEl.querySelector('canvas');
       expect(cardCanvas).not.toBeNull();
 
-      // TableToasts: sm (24x24), decorative
+      // TableToasts: sm (24x24), decorative, static (no animation canvas overhead)
       const toastEl = screen.getByTestId('table-toasts');
       expect(within(toastEl).getByRole('status')).toHaveTextContent(`${character.name} wagered $25`);
       const toastImg = toastEl.querySelector('img');
       const toastCanvas = toastEl.querySelector('canvas');
       expect(toastImg).toHaveAttribute('alt', '');
       expect(toastImg).toHaveAttribute('width', '24');
-      expect(toastCanvas).not.toBeNull();
+      expect(toastCanvas).toBeNull();
 
       // Verify one hosted canvas plays back accurately to SVG ground truth
       await flushPortraitLoad(id);
-      expect(container.querySelectorAll('canvas')).toHaveLength(3);
+      expect(container.querySelectorAll('canvas')).toHaveLength(2);
       if (!cardCanvas) throw new Error(`Missing CharacterCard canvas for "${id}"`);
       advanceUntilActive(cardCanvas, PORTRAIT_INITIAL_DELAY_MS.max);
       expect(cardCanvas.dataset.animation).toBeDefined();

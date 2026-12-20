@@ -976,8 +976,6 @@ export function applyRoster(
 
   const deck = syncDeckHands(next.deck, seats.map((seat) => seat.key));
   const controllingPlayer = next.controllingPlayer && !store.players[next.controllingPlayer] ? undefined : next.controllingPlayer;
-  const winner = next.winner && !store.players[next.winner] ? undefined : next.winner;
-  const loser = next.loser && !store.players[next.loser] ? undefined : next.loser;
 
   const changes = [joined.length ? `${joined.join(', ')} joined` : '', left.length ? `${left.join(', ')} left` : ''].filter(Boolean);
   return recordActivity({
@@ -986,8 +984,6 @@ export function applyRoster(
     playerStore: store,
     session: initSession(store),
     controllingPlayer,
-    winner,
-    loser,
   }, '', `Players changed: ${changes.join('; ') || 'seating order'}`, 'round');
 }
 

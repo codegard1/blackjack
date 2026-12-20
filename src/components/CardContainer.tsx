@@ -2,8 +2,7 @@
 import React from 'react';
 
 // Local Resources
-import { useGameDispatch, useSettingContext } from '../context';
-import { GameAction } from '../enums';
+import { useSettingContext } from '../context';
 import { ICardContainerProps } from '../interfaces';
 import { cardBackClassNames, cardBackColorVariables } from '../theme';
 import './CardContainer.css';
@@ -21,7 +20,6 @@ import { CARD_FLIP_MS } from './useCardFlip';
 export const CardContainer: React.FC<ICardContainerProps> = React.memo((props) => {
 
   // Context
-  const gameDispatch = useGameDispatch();
   const { settings } = useSettingContext();
 
   // Props
@@ -36,9 +34,8 @@ export const CardContainer: React.FC<ICardContainerProps> = React.memo((props) =
   const [isSelected, setSelected] = React.useState<boolean>(false);
 
   const _toggleSelect = (): void => {
-    gameDispatch({ type: !isSelected ? GameAction.Select : GameAction.Unselect, cardKey: props.id });
     setSelected(!isSelected);
-  }
+  };
 
   const isRedSuit = props.suit.single === 'Heart' || props.suit.single === 'Diamond';
   const isFlippable = !!props.isFlippable;

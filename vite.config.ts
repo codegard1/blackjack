@@ -1,28 +1,42 @@
+import './scripts/check-node-version.mjs';
 import netlify from '@netlify/vite-plugin';
 import react from '@vitejs/plugin-react';
 import { loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
-const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
-if ((nodeMajor < 24 || (nodeMajor === 24 && nodeMinor < 15)) || nodeMajor === 25) {
-  console.error(
-    `\n❌ Unsupported Node.js version ${process.version}.\n` +
-    `   This project requires Node.js 26 (specified in .nvmrc) or 24.15+.\n` +
-    `   Please switch your active Node version:\n` +
-    `     nvm use\n` +
-    `   or:\n` +
-    `     nvm use 26\n`
-  );
-  process.exit(1);
-}
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+};
+
+const PROD_CSP =
+  "default-src 'self'; script-src 'self'; " +
+  "style-src 'self' 'unsafe-inline'; " +
+  "img-src 'self' data: https:; " +
+  "connect-src 'self'; " +
+  "worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+
+const DEV_CSP =
+  "default-src 'self'; script-src 'self' 'unsafe-inline'; " +
+  "style-src 'self' 'unsafe-inline'; " +
+  "img-src 'self' data: https:; " +
+  "connect-src 'self' ws: wss:; " +
+  "worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 
 export default defineConfig(({ command, mode }) => {
   // The Netlify plugin runs the functions in netlify/functions inside the dev server.
   // They read MONGODB_URI and MONGODB_DB from process.env, so load those from a local
-  // .env file (ignored by git; see .env.example). In production Netlify provides them.
+  // .env file (ignored by git; see .env.example) without overwriting explicit shell vars.
   const isDevServer = command === 'serve' && !process.env.VITEST;
-  if (isDevServer) Object.assign(process.env, loadEnv(mode, process.cwd(), ['MONGODB_', 'OWNER_ID_']));
+  if (isDevServer) {
+    const loaded = loadEnv(mode, process.cwd(), ['MONGODB_', 'OWNER_ID_']);
+    for (const [key, value] of Object.entries(loaded)) {
+      if (process.env[key] === undefined) process.env[key] = value;
+    }
+  }
 
   return {
     plugins: [
@@ -36,21 +50,17 @@ export default defineConfig(({ command, mode }) => {
           navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/\.netlify\//],
         },
       }),
-      ...(isDevServer ? [netlify({ edgeFunctions: { enabled: false } })] : []),
+      isDevServer && netlify({ edgeFunctions: { enabled: false } }),
     ],
     server: {
       host: '0.0.0.0',
       port: 3000,
       headers: isDevServer
-        ? {
-            'Content-Security-Policy':
-              "default-src 'self'; script-src 'self' 'unsafe-inline'; " +
-              "style-src 'self' 'unsafe-inline'; " +
-              "img-src 'self' data: https:; " +
-              "connect-src 'self' ws: wss:; " +
-              "worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-          }
+        ? { ...SECURITY_HEADERS, 'Content-Security-Policy': DEV_CSP }
         : undefined,
+    },
+    preview: {
+      headers: { ...SECURITY_HEADERS, 'Content-Security-Policy': PROD_CSP },
     },
     build: {
       outDir: 'dist',

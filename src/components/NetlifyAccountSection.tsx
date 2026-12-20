@@ -11,7 +11,7 @@ import {
   signup,
   updateUser,
 } from '@netlify/identity';
-import { useGameContext, useProfileContext, useSettingContext } from '../context';
+import { useGameDispatch, useProfileDispatch, useSettingContext } from '../context';
 import { GameAction } from '../enums';
 import { botAccountsFor, defaultProfileState, seatsFor } from '../functions/profiles';
 import { NetlifyUser, claimNetlifyOwner, loadSyncState, signOutNetlify, subscribeSyncState } from '../functions/remote';
@@ -104,8 +104,8 @@ export const NetlifyAccountSection: React.FC<NetlifyAccountSectionProps> = ({
   onPasswordRecoveryDone,
 }) => {
   const styles = useStyles();
-  const { profileDispatch } = useProfileContext();
-  const { gameDispatch } = useGameContext();
+  const profileDispatch = useProfileDispatch();
+  const gameDispatch = useGameDispatch();
   const { toggleSetting } = useSettingContext();
 
   const [user, setUser] = React.useState<NetlifyUser | undefined>(() => loadSyncState().user);

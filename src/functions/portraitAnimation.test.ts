@@ -21,31 +21,42 @@ import {
 function parseSvgRgb(svgFileName: string): Uint8Array {
   const svg = readFileSync(resolve('src', 'assets', 'portraits', svgFileName), 'utf8');
   const rgba = new Uint8Array(24 * 24 * 3);
-  const rectRe = /<rect\s+([^>]+?)\/>/g;
+  const elementRe = /<(rect|path)\s+([^>]+?)\/>/g;
   const attrRe = /(\w+)="([^"]+)"/g;
+  const subpathRe = /M(\d+)\s+(\d+)h(\d+)v(\d+)H\1z/g;
   let match: RegExpExecArray | null;
 
-  while ((match = rectRe.exec(svg)) !== null) {
-    const attrs: Record<string, string> = {};
-    let attrMatch: RegExpExecArray | null;
-    while ((attrMatch = attrRe.exec(match[1])) !== null) {
-      attrs[attrMatch[1]] = attrMatch[2];
-    }
-    const hex = Number.parseInt(attrs.fill.slice(1), 16);
-    const r = (hex >> 16) & 0xff;
-    const g = (hex >> 8) & 0xff;
-    const b = hex & 0xff;
-    const x0 = Number(attrs.x ?? 0);
-    const y0 = Number(attrs.y ?? 0);
-    const w = Number(attrs.width);
-    const h = Number(attrs.height);
-
+  const paintRect = (x0: number, y0: number, w: number, h: number, r: number, g: number, b: number) => {
     for (let dy = 0; dy < h; dy++) {
       for (let dx = 0; dx < w; dx++) {
         const off = ((y0 + dy) * 24 + (x0 + dx)) * 3;
         rgba[off] = r;
         rgba[off + 1] = g;
         rgba[off + 2] = b;
+      }
+    }
+  };
+
+  while ((match = elementRe.exec(svg)) !== null) {
+    const [, tag, rawAttrs] = match;
+    const attrs: Record<string, string> = {};
+    attrRe.lastIndex = 0;
+    let attrMatch: RegExpExecArray | null;
+    while ((attrMatch = attrRe.exec(rawAttrs)) !== null) {
+      attrs[attrMatch[1]] = attrMatch[2];
+    }
+    const hex = Number.parseInt(attrs.fill.slice(1), 16);
+    const r = (hex >> 16) & 0xff;
+    const g = (hex >> 8) & 0xff;
+    const b = hex & 0xff;
+
+    if (tag === 'rect') {
+      paintRect(Number(attrs.x ?? 0), Number(attrs.y ?? 0), Number(attrs.width), Number(attrs.height), r, g, b);
+    } else {
+      subpathRe.lastIndex = 0;
+      let subMatch: RegExpExecArray | null;
+      while ((subMatch = subpathRe.exec(attrs.d ?? '')) !== null) {
+        paintRect(Number(subMatch[1]), Number(subMatch[2]), Number(subMatch[3]), Number(subMatch[4]), r, g, b);
       }
     }
   }

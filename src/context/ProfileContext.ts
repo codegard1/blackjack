@@ -18,3 +18,11 @@ export const useProfileContext = () => {
 
   return { profiles, profileDispatch };
 }
+
+export const useProfileDispatch = () => {
+  const profileDispatch = useContext(ProfileDispatchContext);
+  if (!profileDispatch) {
+    throw new Error('useProfileDispatch must be used within a ProfileProvider');
+  }
+  return profileDispatch;
+};

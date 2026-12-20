@@ -1,4 +1,4 @@
-import { PlayerAction, PlayerStatus } from '../enums';
+import { PlayerAction } from '../enums';
 import { PlayerStats, RoundResult, WorkTaskId } from '../types';
 import { IPlayerOptions } from './IPlayerOpts';
 
@@ -29,7 +29,6 @@ export interface IPlayer extends IPlayerOptions {
   /** how this round's hand ended against the dealer */
   result?: RoundResult;
   stats: PlayerStats;
-  status?: PlayerStatus;
   title: string;
   totalBet?: number;
   turn?: boolean;

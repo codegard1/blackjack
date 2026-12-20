@@ -3,7 +3,7 @@ import { IPlayer } from "../interfaces";
 import { GameState } from "../types";
 import { recordActivity } from "./activity";
 import { getPlayerHands, updateHand } from "./deck";
-import { advancePlayer, allPlayers, getPlayer, payoutPlayer, updatePlayerStats } from "./playerStore";
+import { allPlayers, getPlayer, payoutPlayer, updatePlayerStats } from "./playerStore";
 import { collectAntes, isBot, isDealer, netFor, roundStake, updateBotAccount } from "./round";
 import { recordSessionSeat } from "./session";
 import { appendBalance } from "./work";
@@ -144,16 +144,6 @@ export function evaluateGame(state: GameState, rng: () => number = () => Math.ra
         return {
           ...collectAntes({ ...state, pot: 0 }, rng),
           turnCount: 1,
-        };
-      }
-      return state;
-
-    case GameStatus.NextTurn:
-      if (!state.gameStatusFlag) {
-        return {
-          ...state,
-          playerStore: advancePlayer(state.playerStore),
-          gameStatus: GameStatus.InProgress,
         };
       }
       return state;
