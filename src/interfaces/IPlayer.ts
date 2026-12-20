@@ -11,6 +11,7 @@ export interface IPlayer extends IPlayerOptions {
   isSelected?: boolean;
   isBusted?: boolean;
   isBlackjack?: boolean;
+  isSurrendered?: boolean;
   isStaying?: boolean;
   /** could not cover the ante or is away working, so has no hand this round */
   isSittingOut?: boolean;

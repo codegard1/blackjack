@@ -245,13 +245,13 @@ it("keeps the dealer above the stage while its hole card turns over after the hu
   act(() => vi.advanceTimersByTime(POT_BOUNCE_MS));
   fireEvent.click(screen.getByRole('button', { name: 'Deal' }));
   const dealerHand = () => screen.getByRole('region', { name: "Faxe's hand" });
-  const dealerHole = within(dealerHand()).getAllByRole('button')[0];
+  const dealerHole = within(dealerHand()).getAllByRole('img')[0];
   expect(dealerHand().closest('.table-waiting')).not.toBeNull();
 
   // busting ends the round without the dealer playing, so the dealer never had the stage
   vi.mocked(drawCards).mockImplementation((deck) => ({ deck, drawn: ['Heart_5'] }));
   fireEvent.click(screen.getByRole('button', { name: 'Draw one card from the top of the deck (H)' }));
-  expect(within(dealerHand()).getAllByRole('button')[0]).toBe(dealerHole);
+  expect(within(dealerHand()).getAllByRole('img')[0]).toBe(dealerHole);
   expect(dealerHole).not.toHaveClass('is-face-down');
   expect(dealerHand().closest('.table-waiting')).not.toBeNull();
 
@@ -284,7 +284,7 @@ it("turns the dealer's hole card over where it waits when Show Dealer Hand is sw
   act(() => vi.advanceTimersByTime(POT_BOUNCE_MS));
   fireEvent.click(screen.getByRole('button', { name: 'Deal' }));
 
-  const holeCard = () => within(screen.getByRole('region', { name: "Faxe's hand" })).getAllByRole('button')[0];
+  const holeCard = () => within(screen.getByRole('region', { name: "Faxe's hand" })).getAllByRole('img')[0];
   const dealerHole = holeCard();
   expect(dealerHole.closest('.table-waiting')).not.toBeNull();
   expect(dealerHole).toHaveClass('is-face-down');
@@ -317,7 +317,8 @@ it("shows the dealer's hand as cards among the seats still to play during the hu
   fireEvent.click(screen.getByRole('button', { name: 'Deal' }));
 
   const dealerHand = screen.getByRole('region', { name: "Faxe's hand" });
-  const dealerCards = within(dealerHand).getAllByRole('button');
+  const dealerCards = within(dealerHand).getAllByRole('img');
+  expect(within(dealerHand).queryAllByRole('button')).toHaveLength(0);
   expect(dealerCards).toHaveLength(2);
   // the hole card stays face down unless "Show Dealer Hand" is on
   expect(dealerCards[0]).toHaveClass('is-face-down', 'is-flippable');

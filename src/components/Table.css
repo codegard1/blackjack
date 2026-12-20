@@ -13,6 +13,7 @@
   container: table-board / inline-size;
   /* fills the height the drawer leaves, and never shrinks below its content */
   flex: 1 1 auto;
+  animation: table-enter 180ms ease-out;
   /* the bottom corners follow the drawer opening and closing; keep in step with ACTIVITY_DRAWER_MS */
   transition: border-radius 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -344,6 +345,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .table-board {
+    animation: none;
     transition: none;
   }
 

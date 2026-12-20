@@ -527,6 +527,7 @@ export function finishRound(state: GameState): GameState {
       ? results[0]
       : net > 0 ? 'win' : net < 0 ? 'loss' : 'push';
     const isBusted = hands.every((hand) => hand.isBusted);
+    const isSurrendered = hands.every((hand) => Boolean(hand.isSurrendered));
     const isBlackjack = hands.some((hand) => hand.isBlackjack);
     const lossStreak = net < 0 ? (player.lossStreak ?? 0) + 1 : net > 0 ? 0 : player.lossStreak;
     dealerNet -= net;
@@ -535,6 +536,7 @@ export function finishRound(state: GameState): GameState {
       net,
       result,
       isBusted,
+      ...(isSurrendered ? { isSurrendered: true } : {}),
       isStaying: true,
       isBlackjack,
       ...(lossStreak !== undefined ? { lossStreak } : {}),
@@ -740,8 +742,8 @@ export function advanceWork(state: GameState): GameState {
 /**
  * Every seat but the dealer antes the minimum. Away characters advance their work
  * by a day first. A computer player at the table who cannot cover the ante leaves
- * to work; the human always plays, staked or not. Computer players then add wagers
- * according to their aggression.
+ * to work; a human who cannot cover the ante sits out rather than playing for $0.
+ * Computer players then add wagers according to their aggression.
  * @param state - Current game state at the start of a round
  * @param rng - Random source for the computer players' wagers
  * @returns A new state with antes and wagers moved into the pot
@@ -797,6 +799,11 @@ export function collectAntes(state: GameState, rng: () => number = () => Math.ra
       }));
       next = syncSeatWithAccount(next, player.key);
       next = recordActivity(next, player.title, `left to work: ${task.label.toLowerCase()}`, 'work');
+    } else {
+      next = {
+        ...next,
+        playerStore: updatePlayer(next.playerStore, player.key, (p) => ({ ...p, isSittingOut: true })),
+      };
     }
   }
 
@@ -891,9 +898,13 @@ export function refillDeck(state: GameState, rng: () => number = () => Math.rand
 
 /** Cards each seat may need in a round; the deck is rebuilt when fewer remain */
 const CARDS_PER_SEAT = 6;
+/** Standard cut-card fraction: rebuild the shoe once fewer than 25% of its cards remain */
+const CUT_CARD_REMAINING = 0.25;
+const CARDS_PER_DECK = 52;
 
 /**
- * Rebuild and shuffle the deck between rounds when it is running low.
+ * Rebuild and shuffle the deck between rounds when it reaches the cut card (~75% penetration)
+ * or cannot cover a full round for the seated players.
  * @param state - Current game state
  * @param rng - Random source for shuffling
  * @returns A new state with a fresh deck, or `state` unchanged if enough cards remain
@@ -901,7 +912,11 @@ const CARDS_PER_SEAT = 6;
 export function reshuffleIfLow(state: GameState, rng: () => number = () => Math.random()): GameState {
   const players = allPlayers(state.playerStore);
   const numberOfDecks = Number(state.tableRules.numberOfDecks);
-  if (state.deck.cardKeys.length >= players.length * CARDS_PER_SEAT * numberOfDecks) return state;
+  const cutCardThreshold = Math.max(
+    players.length * CARDS_PER_SEAT,
+    Math.ceil(CARDS_PER_DECK * numberOfDecks * CUT_CARD_REMAINING),
+  );
+  if (state.deck.cardKeys.length >= cutCardThreshold) return state;
   return recordActivity({
     ...state,
     deck: syncDeckHands(createDeck(numberOfDecks, rng), players.map((player) => player.key)),
@@ -977,6 +992,11 @@ export function applyRoster(
   const deck = syncDeckHands(next.deck, seats.map((seat) => seat.key));
   const controllingPlayer = next.controllingPlayer && !store.players[next.controllingPlayer] ? undefined : next.controllingPlayer;
 
+  const nextHuman = allPlayers(store).find(isHuman);
+  const gameStatus = next.gameStatus === GameStatus.GameOver && nextHuman && nextHuman.bank >= next.minimumBet
+    ? GameStatus.RoundOver
+    : next.gameStatus;
+
   const changes = [joined.length ? `${joined.join(', ')} joined` : '', left.length ? `${left.join(', ')} left` : ''].filter(Boolean);
   return recordActivity({
     ...next,
@@ -984,6 +1004,7 @@ export function applyRoster(
     playerStore: store,
     session: initSession(store),
     controllingPlayer,
+    gameStatus,
   }, '', `Players changed: ${changes.join('; ') || 'seating order'}`, 'round');
 }
 

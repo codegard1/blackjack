@@ -37,4 +37,20 @@ describe('StatusDisplay', () => {
     expect(screen.queryByText('Stats & Variables')).not.toBeInTheDocument();
     expect(within(table).queryByText(/bank:|isNPC:|lastAction:/)).not.toBeInTheDocument();
   });
+
+  it('uses whitespace-free ARIA IDREFs even when the player name contains spaces (#241)', () => {
+    const player = { ...playerDefaults, title: 'Mary Jane' };
+    render(<StatusDisplay player={player} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mary Jane stats' }));
+    const table = screen.getByRole('table', { name: 'Mary Jane gameplay statistics' });
+    const surface = table.parentElement as HTMLElement;
+    const labelledBy = surface.getAttribute('aria-labelledby') ?? '';
+    const describedBy = surface.getAttribute('aria-describedby') ?? '';
+
+    expect(labelledBy).not.toMatch(/\s/);
+    expect(describedBy).not.toMatch(/\s/);
+    expect(document.getElementById(labelledBy)).toHaveTextContent('Statistics');
+    expect(document.getElementById(describedBy)).toBe(table);
+  });
 });

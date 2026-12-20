@@ -8,4 +8,6 @@ export interface ICardStackProps {
   player: IPlayer;
   /** 'mini' is the compact hand shown on a collapsed seat; it has no hand value line */
   variant?: 'seat' | 'mini';
+  /** accessible region name; defaults to `${player.title}'s hand` */
+  label?: string;
 }

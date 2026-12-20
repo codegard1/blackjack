@@ -82,7 +82,7 @@ function isPlayer(value: unknown, key: string): value is IPlayer {
     && optional(value.lastAction, isSmallInteger(16))
     && optional(value.status, isSmallInteger(16))
     && ['lastAnte', 'lastBet', 'lossStreak', 'net', 'totalBet'].every((field) => optional(value[field], isFiniteNumber))
-    && ['disabled', 'isFinished', 'isSelected', 'isBusted', 'isBlackjack', 'isStaying', 'isSittingOut', 'isReadyToReturn', 'turn'].every((flag) => optional(value[flag], isBoolean));
+    && ['disabled', 'isFinished', 'isSelected', 'isBusted', 'isBlackjack', 'isSurrendered', 'isStaying', 'isSittingOut', 'isReadyToReturn', 'turn'].every((flag) => optional(value[flag], isBoolean));
 }
 
 function isPlayersState(value: unknown): value is IPlayerStoreState {
@@ -149,7 +149,7 @@ function pick<T extends object>(source: T, fields: (keyof T)[]): T {
 
 const HAND_FIELDS: (keyof PlayerHand)[] = ['cards', 'handValue', 'stake', 'insuranceBet', 'net', 'result', 'isBusted', 'isStaying', 'isBlackjack', 'isSplit', 'isSplitAces', 'isSurrendered'];
 const PLAYER_FIELDS: (keyof IPlayer)[] = [
-  'key', 'title', 'isNPC', 'id', 'bank', 'disabled', 'role', 'stats', 'isFinished', 'isSelected', 'isBusted', 'isBlackjack',
+  'key', 'title', 'isNPC', 'id', 'bank', 'disabled', 'role', 'stats', 'isFinished', 'isSelected', 'isBusted', 'isBlackjack', 'isSurrendered',
   'isStaying', 'isSittingOut', 'awayTask', 'isReadyToReturn', 'lastAction', 'lastAnte', 'lastBet', 'lossStreak', 'net', 'result', 'totalBet', 'turn',
 ];
 const ENTRY_FIELDS: (keyof ActivityLogEntry)[] = ['id', 'sessionId', 'round', 'event', 'timestamp', 'name', 'description', 'amount'];

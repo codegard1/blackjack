@@ -80,20 +80,36 @@ export const CardContainer: React.FC<ICardContainerProps> = React.memo((props) =
 
   // a flippable card keeps both faces on an inner layer that turns; any other draws just the one it shows
   const faces = <>{(isFlippable || !props.isBackFacing) && front}{(isFlippable || props.isBackFacing) && back}</>;
+  const label = props.isBackFacing ? 'Face-down card' : `${description} of ${props.suit.plural}`;
+  const style: React.CSSProperties = {
+    animationDelay: `${(props.index ?? 0) * 90}ms`,
+    ...(isFlippable ? { '--card-flip-ms': `${CARD_FLIP_MS}ms` } as React.CSSProperties : undefined),
+  };
+  const content = isFlippable ? <span className="playing-card-inner">{faces}</span> : faces;
+
+  if (!props.isSelectable) {
+    return (
+      <span
+        role="img"
+        aria-label={label}
+        className={className}
+        style={style}
+      >
+        {content}
+      </span>
+    );
+  }
 
   return (
     <button
       type="button"
-      aria-label={props.isBackFacing ? 'Face-down card' : `${description} of ${props.suit.plural}`}
-      aria-pressed={props.isSelectable ? isSelected : undefined}
-      onClick={props.isSelectable ? _toggleSelect : undefined}
+      aria-label={label}
+      aria-pressed={isSelected}
+      onClick={_toggleSelect}
       className={className}
-      style={{
-        animationDelay: `${(props.index ?? 0) * 90}ms`,
-        ...(isFlippable ? { '--card-flip-ms': `${CARD_FLIP_MS}ms` } as React.CSSProperties : undefined),
-      }}
+      style={style}
     >
-      {isFlippable ? <span className="playing-card-inner">{faces}</span> : faces}
+      {content}
     </button>
   );
 });
