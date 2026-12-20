@@ -14,10 +14,10 @@ afterEach(() => {
 	if (hasWindow) localStorage.clear();
 });
 
-// jsdom has no matchMedia; the theme's system mode reads prefers-color-scheme through it.
-// jsdom cannot play animations either, so report reduced motion and skip waits for them;
-// tests of an animation's wait override this.
-if (hasWindow && typeof window.matchMedia !== 'function') {
+// jsdom cannot play CSS animations and its built-in matchMedia defaults reduced motion
+// to false, so install a plain-object stub reporting reduced motion to skip animation
+// waits by default; tests of an animation's wait override this via vi.spyOn.
+if (hasWindow) {
 	window.matchMedia = (query: string): MediaQueryList => ({
 		matches: query.includes('prefers-reduced-motion: reduce'),
 		media: query,
