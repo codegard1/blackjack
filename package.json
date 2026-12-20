@@ -46,7 +46,7 @@
     ]
   },
   "devDependencies": {
-    "@eslint/js": "9.39.5",
+    "@eslint/js": "10.0.1",
     "@netlify/functions": "7.0.0",
     "@netlify/vite-plugin": "3.2.0",
     "@testing-library/dom": "10.4.2",
@@ -73,6 +73,9 @@
     "node": "^24.15.0 || >=26.0.0"
   },
   "overrides": {
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    },
     "workbox-build": {
       "glob": "14.0.4"
     },
