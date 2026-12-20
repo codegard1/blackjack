@@ -5,7 +5,7 @@ import { CommunityStats, emptyTally, PlayerStats, Tally } from '../types';
 import { emptyCommunity, getCommunity, refreshCommunity, resetCommunity, toCommunity, useCommunitySync, withCommunity } from './community';
 import { characterRecord, historyRounds, roundsElsewhere } from './history';
 import { emptyStats } from './profiles';
-import { signOutGoogle } from './remote';
+import { signOutNetlify } from './remote';
 
 const OWNER = 'browser:3b2e6c1e-4f55-4a9e-9c1a-1d2e3f4a5b6c.c2lnbmF0dXJlLXNpZ25hdHVyZS1zaWc';
 
@@ -116,7 +116,7 @@ describe('refreshCommunity', () => {
     expect(getCommunity().counted.ogion?.numberOfGamesPlayed).toBe(10);
 
     await act(async () => {
-      signOutGoogle();
+      signOutNetlify();
       await Promise.resolve();
       await Promise.resolve();
       await Promise.resolve();

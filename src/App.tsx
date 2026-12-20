@@ -13,7 +13,7 @@ const OptionsPanel = createLazy(() => import('./components/OptionsPanel').then((
 const PlayersDialog = createLazy(() => import('./components/PlayersDialog').then((m) => ({ default: m.PlayersDialog })));
 import { GameContext, GameDispatchContext, GameStatusContext, PlayersDialogContext, ProfileContext, ProfileDispatchContext, SettingContext, SettingDispatchContext, useSettingContext } from './context';
 import { GameAction, GameStatus } from './enums';
-import { allPlayers, botAccountsFor, collectStats, diffStats, gameReducer, isBetweenHands, loadGameState, loadProfiles, loadSettings, profileReducer, rosterSignature, saveGameState, saveProfiles, saveSettings, seatsFor, settingReducer, stampAction, useCommunitySync, useGameSync, useProfileSync, useSettingSync, useTabLock } from './functions';
+import { allPlayers, botAccountsFor, collectStats, defaultProfileState, diffStats, gameReducer, isBetweenHands, loadGameState, loadProfiles, loadSettings, profileReducer, rosterSignature, saveGameState, saveProfiles, saveSettings, seatsFor, settingReducer, signOutNetlify, stampAction, useCommunitySync, useGameSync, useNetlifyAuth, useProfileSync, useSettingSync, useTabLock } from './functions';
 import { GameReducerAction } from './interfaces';
 import { PlayerStats } from './types';
 import { createAppTheme, isDarkMode, PAGE_GUTTER, resolveThemeMode, usePrefersDark } from './theme';
@@ -56,6 +56,7 @@ const ActiveGame: React.FC = () => {
   // The Players dialog and Options drawer open from the header and end-of-hand controls
   const [isPlayersOpen, setPlayersOpen] = React.useState(false);
   const [hasOpenedPlayers, setHasOpenedPlayers] = React.useState(false);
+  const [isPasswordRecovery, setPasswordRecovery] = React.useState(false);
   const [isOptionsOpen, setOptionsOpen] = React.useState(false);
   const [hasOpenedOptions, setHasOpenedOptions] = React.useState(false);
   const openPlayers = React.useCallback(() => {
@@ -112,6 +113,21 @@ const ActiveGame: React.FC = () => {
   }, []);
   React.useEffect(() => saveProfiles(profiles), [profiles]);
   // and keep the profiles, settings and the game in step with the server, when there is one
+  useNetlifyAuth({
+    onRemoteSignOut: () => {
+      setPasswordRecovery(false);
+      const defaults = defaultProfileState();
+      profileDispatch({ type: 'reset' });
+      toggleSetting({ key: 'reset' });
+      gameDispatch({ type: GameAction.ResetGame, clearActivityLog: true });
+      gameDispatch({ type: GameAction.NewGame, players: seatsFor(defaults), botAccounts: botAccountsFor(defaults) });
+      signOutNetlify();
+    },
+    onPasswordRecovery: () => {
+      setPasswordRecovery(true);
+      openPlayers();
+    },
+  });
   useProfileSync(profiles, profileDispatch);
   useSettingSync(settings, toggleSetting);
   useGameSync(gameState, gameDispatch);
@@ -192,7 +208,12 @@ const ActiveGame: React.FC = () => {
               </div>
               {hasOpenedPlayers && (
                 <LazyBoundary label="Players" open={isPlayersOpen} onDismiss={() => setPlayersOpen(false)}>
-                  <PlayersDialog open={isPlayersOpen} onOpenChange={setPlayersOpen} />
+                  <PlayersDialog
+                    open={isPlayersOpen}
+                    onOpenChange={setPlayersOpen}
+                    passwordRecovery={isPasswordRecovery}
+                    onPasswordRecoveryDone={() => setPasswordRecovery(false)}
+                  />
                 </LazyBoundary>
               )}
             </PlayersDialogContext.Provider>
