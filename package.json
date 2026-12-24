@@ -47,7 +47,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@netlify/functions": "7.0.0",
+    "@netlify/functions": "7.1.1",
     "@netlify/vite-plugin": "3.2.0",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",
