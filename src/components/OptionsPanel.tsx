@@ -302,7 +302,7 @@ const OptionsPanelContent: React.FC<{ onClose: () => void }> = ({ onClose }) => 
 
         <Divider />
 
-        <Text weight="semibold">Chris's Blackjack</Text>
+        <Text weight="semibold">Chris's Casino</Text>
         <Text size={200}>
           &copy;2026 <Link href="https://github.com/codegard1/blackjack">Chris Odegard</Link>
           <br />

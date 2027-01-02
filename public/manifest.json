@@ -1,7 +1,7 @@
 {
-  "short_name": "Blackjack",
-  "name": "Chris Odegard's Blackjack",
-  "description": "Simple game of blackjack implemented in React",
+  "short_name": "Casino",
+  "name": "Chris's Casino",
+  "description": "Blackjack and Texas Hold'em against computer players",
   "icons": [
     {
       "src": "/icon-192.png",

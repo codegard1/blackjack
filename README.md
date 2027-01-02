@@ -1,7 +1,7 @@
-# Chris's Blackjack
+# Chris's Casino
 
 ### Introduction
-This project is a playground. It was originally started to help me learn web development and game logic, but it has evolved into a more complete blackjack game over time (with artificial assistance).
+This project is a playground. It was originally started to help me learn web development and game logic, but it has evolved over time (with artificial assistance) into a small casino: a complete blackjack game and fixed-limit Texas Hold'em, played against the same cast of computer characters. It was called Chris's Blackjack until Hold'em arrived; the repository and the site's address keep the old name.
 
 ![image](docs/screenshot1.png)
 

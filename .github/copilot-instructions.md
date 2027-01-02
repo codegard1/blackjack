@@ -1,6 +1,6 @@
 # Blackjack Project Instructions
 
-This repository is a browser-based blackjack game where one human and up to four computer characters each play against a dealer who hits below 17. Game and settings state persist in `localStorage`. It is built with React 19, TypeScript 6, Fluent UI v9, Vite 8, and Vitest 5.
+This repository is Chris's Casino, a browser-based card room. Its first game is blackjack, where one human and up to four computer characters each play against a dealer who hits below 17; its second is fixed-limit Texas Hold'em (`src/games/holdem`) against the same characters. Every profile has one wallet (its `bank`) shared by both games. Game and settings state persist in `localStorage`. It is built with React 19, TypeScript 6, Fluent UI v9, Vite 8, and Vitest 5.
 
 ## Architecture
 

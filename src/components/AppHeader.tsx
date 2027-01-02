@@ -38,7 +38,7 @@ const HoldemRulesDialog = createLazy(() => import('../games/holdem/HoldemRulesDi
 import { PAGE_GUTTER } from '../theme/layout';
 import { description, repository, version } from '../../package.json';
 
-export const APP_NAME = "Chris's Blackjack";
+export const APP_NAME = "Chris's Casino";
 
 const useStyles = makeStyles({
   header: {
@@ -198,8 +198,9 @@ export const AppHeader: React.FC<IAppHeaderProps> = React.memo(({ onToggleOption
                   </div>
                 </div>
                 <Text as="p" block>
-                  {description}. You and up to four computer players each take on a dealer
-                  who hits below 17, with pushes, 3:2 blackjacks and double down.
+                  {description}. At blackjack, you and up to four computer players each take on a
+                  dealer who hits below 17. At Texas Hold'em, you play the same characters at a
+                  fixed-limit table. One wallet goes with you from game to game.
                 </Text>
                 <Divider />
                 <dl className={styles.aboutMeta}>

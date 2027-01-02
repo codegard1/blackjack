@@ -6,8 +6,8 @@ import manifest from './public/manifest.json';
 describe('PWA installation assets', () => {
   it('defines a standalone app with brand colors and a stable root scope', () => {
     expect(manifest).toMatchObject({
-      name: "Chris Odegard's Blackjack",
-      short_name: 'Blackjack',
+      name: "Chris's Casino",
+      short_name: 'Casino',
       id: '/',
       start_url: '/',
       scope: '/',

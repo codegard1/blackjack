@@ -1,5 +1,5 @@
 {
-  "description": "Chris's own blackjack game, made for fun",
+  "description": "Chris's own casino: blackjack and Texas Hold'em, made for fun",
   "author": "Chris Odegard <c.odegard@gmail.com>",
   "version": "2.6.0",
   "private": true,

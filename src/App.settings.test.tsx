@@ -174,7 +174,7 @@ it('shows the app name in the header and opens the About dialog', () => {
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: 'Start game' }));
 
-  expect(screen.getByRole('heading', { level: 1, name: "Chris's Blackjack" })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: "Chris's Casino" })).toBeInTheDocument();
 
   const aboutButton = screen.getByRole('button', { name: 'About' });
   const settingsButton = screen.getByRole('button', { name: 'Settings' });
@@ -182,12 +182,12 @@ it('shows the app name in the header and opens the About dialog', () => {
   expect(settingsButton).toHaveAttribute('aria-haspopup', 'dialog');
 
   fireEvent.click(aboutButton);
-  const dialog = screen.getByRole('dialog', { name: "About Chris's Blackjack" });
+  const dialog = screen.getByRole('dialog', { name: "About Chris's Casino" });
   expect(dialog).toHaveTextContent(/Version \d/);
   expect(dialog).toHaveTextContent('Chris Odegard');
 
   fireEvent.click(screen.getByRole('button', { name: 'OK' }));
-  expect(screen.queryByRole('dialog', { name: "About Chris's Blackjack" })).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: "About Chris's Casino" })).not.toBeInTheDocument();
 });
 
 it('opens and closes the in-app blackjack rules from the header', async () => {
