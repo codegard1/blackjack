@@ -26,7 +26,22 @@ Run `npm test` for the test suite (`npm run test:coverage` also measures coverag
 * [Netlify Functions](https://docs.netlify.com/build/functions/overview/) and [MongoDB Atlas](https://www.mongodb.com/atlas) for cloud sync of player profiles
 * Deck logic adapted from [node-shuffle](https://github.com/codegard1/node-shuffle) (forked)
 
-#### Rules
+#### Games
+Choose the game from the menu beside the app's name. The game can be changed between hands, not during one, and the app reopens on the game you last played.
+
+Every player, human or computer, has **one wallet** for all games: what you win or lose at one table goes with you to the other. A human who cannot cover a table's minimum is staked a fresh $1,000 by the house; a computer player who runs out leaves to work and comes back when they have earned enough.
+
+#### Texas Hold'em rules
+* Fixed-limit Hold'em against up to four computer players, who play to their own temperament. Faxe deals and does not play.
+* Blinds are $10 and $20. Bets and raises are $20 before and on the flop and $40 on the turn and river, with a bet and three raises allowed on each round.
+* With two players the button posts the small blind and acts first before the flop.
+* A player short of chips can go all-in; side pots are worked out for the others, an all-in raise smaller than a full raise does not reopen the betting, and a bet nobody calls is returned.
+* At the showdown the best five cards from a player's two and the five on the board win; equal hands split the pot.
+* Keyboard: F folds, C checks or calls, B or R bets or raises, Enter or N deals the next hand.
+* Open **Hold'em rules** from the book icon in the header for the full in-app guide. The hand history is in the drawer under the table.
+* Not yet: no-limit betting, cloud sync of a hand in progress, and lifetime statistics for Hold'em (see issues #273 to #276).
+
+#### Blackjack rules
 * Play against a dealer (hits below 17 by default; configurable for soft 17) with up to four computer players.
 * Options control deck count (1, 2, 6, or 8), dealer soft 17 behavior, blackjack payout (3:2 or 6:5), resplitting, doubling after a split, insurance, and late surrender; changes apply on the next hand.
 * Each round starts with a minimum ante, with optional increments before dealing or during your turn. Play proceeds from you, to computer players, to the dealer.

@@ -28,3 +28,4 @@ export * from './session';
 export * from './work';
 export * from './portraitAnimation';
 
+export * from './casino';

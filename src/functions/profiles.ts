@@ -27,8 +27,30 @@ export const MAX_NAME_LENGTH = 20;
  */
 export const MAX_PROFILES = 50;
 
+/** The blackjack table's minimum bet, which a wallet must cover to sit down without a new stake */
+const DEFAULT_MINIMUM_BET = 25;
+
 export function emptyStats(): PlayerStats {
   return { ...playerDefaults.stats };
+}
+
+const isBank = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/**
+ * What a profile has in its wallet, the money it takes to any table. A profile that has
+ * never played has the starting bank.
+ */
+export function walletOf(profile: Pick<PlayerProfile, 'bank'> | undefined): number {
+  return isBank(profile?.bank) ? profile.bank : STARTING_BANK;
+}
+
+/**
+ * What a human profile sits down with at a table with the given minimum: the wallet, or,
+ * when the wallet cannot cover the minimum, a fresh starting bank staked by the house.
+ */
+export function buyInFor(profile: Pick<PlayerProfile, 'bank'> | undefined, minimum: number): number {
+  const wallet = walletOf(profile);
+  return wallet >= minimum ? wallet : STARTING_BANK;
 }
 
 /** A fixed profile for each computer character and the dealer */
@@ -81,10 +103,9 @@ function normalizeOpponents(ids: unknown): string[] {
 }
 
 function normalizeBotProfileFields(profile: PlayerProfile): Partial<PlayerProfile> {
-  if (!isBotId(profile.id)) return {};
-  const bank = typeof profile.bank === 'number' && Number.isFinite(profile.bank) && profile.bank >= 0
-    ? profile.bank
-    : STARTING_BANK;
+  // a human's wallet is kept when it is a sound amount and dropped otherwise
+  if (!isBotId(profile.id)) return profile.bank === undefined || isBank(profile.bank) ? {} : { bank: undefined };
+  const bank = walletOf(profile);
   const balanceHistory = isBalanceHistory(profile.balanceHistory) && profile.balanceHistory.length > 0
     ? profile.balanceHistory.slice(-MAX_BALANCE_HISTORY)
     : [bank];
@@ -153,30 +174,33 @@ export function profileReducer(state: ProfileState, action: IProfileAction): Pro
       return { ...state, opponentIds: normalizeOpponents(ids) };
     }
 
-    case 'syncStats':
-      return {
-        ...state,
-        profiles: state.profiles.map((profile) => {
-          const delta = action.deltas?.[profile.id];
-          const snapshot = action.stats?.[profile.id];
-          const account = isBotId(profile.id) ? action.botAccounts?.[profile.id] : undefined;
-          if (!delta && !snapshot && !account) return profile;
-          const nextStats = delta
-            ? applyStatsDelta(profile.stats, delta)
-            : snapshot ? { ...snapshot } : profile.stats;
-          return {
-            ...profile,
-            stats: nextStats,
-            ...(account ? {
-              bank: account.bank,
-              balanceHistory: account.balanceHistory.slice(-MAX_BALANCE_HISTORY),
-              work: account.work ? { ...account.work } : undefined,
-              taskOverride: account.taskOverride,
-              allowReturn: account.allowReturn ?? false,
-            } : {}),
-          };
-        }),
-      };
+    case 'syncStats': {
+      const synced = state.profiles.map((profile) => {
+        const delta = action.deltas?.[profile.id];
+        const snapshot = action.stats?.[profile.id];
+        const account = isBotId(profile.id) ? action.botAccounts?.[profile.id] : undefined;
+        const wallet = isCharacterId(profile.id) ? undefined : action.banks?.[profile.id];
+        const bank = isBank(wallet) && wallet !== profile.bank ? wallet : undefined;
+        if (!delta && !snapshot && !account && bank === undefined) return profile;
+        const nextStats = delta
+          ? applyStatsDelta(profile.stats, delta)
+          : snapshot ? { ...snapshot } : profile.stats;
+        return {
+          ...profile,
+          stats: nextStats,
+          ...(bank !== undefined ? { bank } : {}),
+          ...(account ? {
+            bank: account.bank,
+            balanceHistory: account.balanceHistory.slice(-MAX_BALANCE_HISTORY),
+            work: account.work ? { ...account.work } : undefined,
+            taskOverride: account.taskOverride,
+            allowReturn: account.allowReturn ?? false,
+          } : {}),
+        };
+      });
+      // a sync that changes no profile leaves the state as it is, so nothing re-renders or saves for it
+      return synced.every((profile, index) => profile === state.profiles[index]) ? state : { ...state, profiles: synced };
+    }
 
     case 'configureWork': {
       if (!isBotId(action.id)) return state;
@@ -225,9 +249,7 @@ export function profileReducer(state: ProfileState, action: IProfileAction): Pro
 export function botAccountsFor(state: ProfileState): Record<string, BotAccountState> {
   return Object.fromEntries(BOTS.map((bot) => {
     const profile = state.profiles.find((item) => item.id === bot.id);
-    const bank = typeof profile?.bank === 'number' && Number.isFinite(profile.bank) && profile.bank >= 0
-      ? profile.bank
-      : STARTING_BANK;
+    const bank = walletOf(profile);
     const balanceHistory = isBalanceHistory(profile?.balanceHistory) && profile.balanceHistory.length > 0
       ? profile.balanceHistory.slice(-MAX_BALANCE_HISTORY)
       : [bank];
@@ -241,21 +263,26 @@ export function botAccountsFor(state: ProfileState): Record<string, BotAccountSt
   }));
 }
 
+/** The human profile that plays: the selected one, or failing that the first */
+export function selectedHuman(state: ProfileState): PlayerProfile {
+  const humans = humanProfiles(state.profiles);
+  return humans.find((profile) => profile.id === state.selectedId) ?? humans[0] ?? defaultProfileState().profiles[0];
+}
+
 /**
  * The seats for a new game: the selected human, then the chosen computer players,
- * then the dealer. Each seat starts with that profile's lifetime stats; computer
- * characters also carry their persistent bank and away-working status.
+ * then the dealer. Each seat starts with that profile's lifetime stats and sits down
+ * with its wallet; a human whose wallet cannot cover `minimumBet` is staked a fresh
+ * starting bank. Computer characters also carry their away-working status.
  */
-export function seatsFor(state: ProfileState): IPlayerOptions[] {
-  const defaults = defaultProfileState().profiles;
-  const humans = humanProfiles(state.profiles);
-  const human = humans.find((profile) => profile.id === state.selectedId) ?? humans[0] ?? defaults[0];
+export function seatsFor(state: ProfileState, minimumBet = DEFAULT_MINIMUM_BET): IPlayerOptions[] {
+  const human = selectedHuman(state);
   const statsFor = (id: string) => ({ ...(state.profiles.find((profile) => profile.id === id)?.stats ?? emptyStats()) });
   const accounts = botAccountsFor(state);
   const bots = BOTS.filter((bot) => (state.opponentIds ?? []).includes(bot.id));
 
   return [
-    { key: human.id, title: human.name, isNPC: false, role: 'human', id: 1, bank: STARTING_BANK, disabled: false, stats: { ...human.stats } },
+    { key: human.id, title: human.name, isNPC: false, role: 'human', id: 1, bank: buyInFor(human, minimumBet), disabled: false, stats: { ...human.stats } },
     ...bots.map((bot, index): IPlayerOptions => {
       const account = accounts[bot.id];
       return {
@@ -341,6 +368,7 @@ export function mergeStats(a: PlayerStats, b: PlayerStats): PlayerStats {
 export function hasProfileProgress(state: ProfileState): boolean {
   const humans = humanProfiles(state.profiles);
   return state.profiles.some((profile) => (profile.stats.numberOfGamesPlayed ?? 0) > 0
+    || (!isCharacterId(profile.id) && profile.bank !== undefined && profile.bank !== STARTING_BANK)
     || (isBotId(profile.id) && (
       (profile.bank !== undefined && profile.bank !== STARTING_BANK)
       || (profile.balanceHistory !== undefined && (profile.balanceHistory.length > 1 || profile.balanceHistory[0] !== STARTING_BANK))
@@ -384,6 +412,8 @@ export function mergeProfileStates(remote: ProfileState, local: ProfileState): P
         ? Math.min(remoteProfile.createdAt, localMatch.createdAt)
         : remoteProfile.createdAt || localMatch.createdAt,
       stats: mergeStats(remoteProfile.stats, localMatch.stats),
+      // the account's wallet stands; a browser's wallet is used only when the account has none
+      ...(remoteProfile.bank === undefined && localMatch.bank !== undefined ? { bank: localMatch.bank } : {}),
     };
   });
 

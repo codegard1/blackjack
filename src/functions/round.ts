@@ -12,7 +12,7 @@ import {
   allPlayers, antePlayer, betPlayer, endPlayerTurn, getPlayer, payoutPlayer, replaceRoster, setCurrentPlayer, startPlayerTurn, updatePlayer,
 } from "./playerStore";
 import { initSession } from "./session";
-import { appendBalance, chooseTask, defaultBotAccount, defaultBotAccounts, getWorkTask, returnThreshold } from "./work";
+import { advanceAccountWork, appendBalance, chooseTask, defaultBotAccount, defaultBotAccounts, getWorkTask, returnThreshold } from "./work";
 
 /**
  * The turn engine shared by the reducer and settlement. Each seat plays its
@@ -680,60 +680,11 @@ export function advanceWork(state: GameState): GameState {
     const account = next.botAccounts[bot.id];
     if (!account.work) continue;
 
-    if (account.work.status === 'ready') {
-      if (account.allowReturn) {
-        const bank = account.bank;
-        next = updateBotAccount(next, bot.id, clearBotWork);
-        next = syncSeatWithAccount(next, bot.id);
-        next = recordActivity(next, bot.name, `returned to the table with $${bank}`, 'work');
-      } else {
-        next = syncSeatWithAccount(next, bot.id);
-      }
-      continue;
+    const step = advanceAccountWork(bot, account, next.minimumBet);
+    next = updateBotAccount(next, bot.id, () => step.account);
+    for (const note of step.notes) {
+      next = recordActivity(next, bot.name, note.text, 'work', note.amount !== undefined ? { amount: note.amount } : {});
     }
-
-    const task = getWorkTask(account.work.taskId);
-    const daysWorked = account.work.daysWorked + 1;
-    if (daysWorked < task.days) {
-      next = updateBotAccount(next, bot.id, (acc) => ({
-        ...acc,
-        work: { status: 'working', taskId: task.id, daysWorked },
-      }));
-      next = syncSeatWithAccount(next, bot.id);
-      continue;
-    }
-
-    // Payday: the task is finished
-    const paidBank = account.bank + task.pay;
-    next = updateBotAccount(next, bot.id, (acc) => ({
-      ...acc,
-      bank: paidBank,
-      balanceHistory: appendBalance(acc.balanceHistory, paidBank),
-    }));
-    next = recordActivity(next, bot.name, `finished ${task.label.toLowerCase()} and earned $${task.pay}`, 'work', { amount: task.pay });
-
-    const threshold = returnThreshold(bot.stats, next.minimumBet);
-    if (paidBank >= threshold) {
-      if (account.allowReturn) {
-        next = updateBotAccount(next, bot.id, clearBotWork);
-        next = recordActivity(next, bot.name, `returned to the table with $${paidBank}`, 'work');
-      } else {
-        next = updateBotAccount(next, bot.id, (acc) => ({
-          ...acc,
-          work: { status: 'ready', taskId: task.id, daysWorked: task.days },
-        }));
-        next = recordActivity(next, bot.name, `has $${paidBank} and wants back in`, 'work');
-      }
-    } else {
-      const nextTaskId = account.taskOverride ?? chooseTask(bot.stats, paidBank, threshold);
-      const nextTask = getWorkTask(nextTaskId);
-      next = updateBotAccount(next, bot.id, (acc) => ({
-        ...acc,
-        work: { status: 'working', taskId: nextTaskId, daysWorked: 0 },
-      }));
-      next = recordActivity(next, bot.name, `started ${nextTask.label.toLowerCase()}`, 'work');
-    }
-
     next = syncSeatWithAccount(next, bot.id);
   }
   return next;

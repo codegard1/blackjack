@@ -9,11 +9,14 @@ import './App.css';
 import { AppHeader, Table } from './components';
 import { LazyBoundary, createLazy } from './components/LazyBoundary';
 
+const HoldemTable = createLazy(() => import('./games/holdem/HoldemTable').then((m) => ({ default: m.HoldemTable })));
 const OptionsPanel = createLazy(() => import('./components/OptionsPanel').then((m) => ({ default: m.OptionsPanel })));
 const PlayersDialog = createLazy(() => import('./components/PlayersDialog').then((m) => ({ default: m.PlayersDialog })));
-import { GameContext, GameDispatchContext, GameStatusContext, PlayersDialogContext, ProfileContext, ProfileDispatchContext, SettingContext, SettingDispatchContext, useSettingContext } from './context';
+import { CasinoContext, CasinoContextValue, GameContext, GameDispatchContext, GameStatusContext, PlayersDialogContext, ProfileContext, ProfileDispatchContext, SettingContext, SettingDispatchContext, useSettingContext } from './context';
 import { GameAction, GameStatus } from './enums';
-import { allPlayers, botAccountsFor, collectStats, defaultProfileState, diffStats, gameReducer, isBetweenHands, loadGameState, loadProfiles, loadSettings, profileReducer, rosterSignature, saveGameState, saveProfiles, saveSettings, seatsFor, settingReducer, signOutNetlify, stampAction, useCommunitySync, useGameSync, useNetlifyAuth, useProfileSync, useSettingSync, useTabLock } from './functions';
+import { CasinoGame, allPlayers, botAccountsFor, collectStats, defaultProfileState, diffStats, gameReducer, isBetweenHands, isHuman, loadActiveGame, loadGameState, loadProfiles, loadSettings, profileReducer, rosterSignature, saveActiveGame, saveGameState, saveProfiles, saveSettings, seatsFor, settingReducer, signOutNetlify, stampAction, useCommunitySync, useGameSync, useNetlifyAuth, useProfileSync, useSettingSync, useTabLock } from './functions';
+import { HoldemContext } from './games/holdem/HoldemContext';
+import { useHoldemTable } from './games/holdem/useHoldemTable';
 import { GameReducerAction } from './interfaces';
 import { PlayerStats } from './types';
 import { createAppTheme, isDarkMode, PAGE_GUTTER, resolveThemeMode, usePrefersDark } from './theme';
@@ -53,6 +56,11 @@ const ActiveGame: React.FC = () => {
   // every action is given its time and a random seed here, so the reducer needs neither the clock nor Math.random
   const gameDispatch = React.useCallback((action: GameReducerAction) => dispatchGame(stampAction(action)), []);
   const [profiles, profileDispatch] = React.useReducer(profileReducer, undefined, loadProfiles);
+  // One game is on the table at a time. Each profile has one wallet, which it takes to either game.
+  const [activeGame, setActiveGame] = React.useState<CasinoGame>(loadActiveGame);
+  React.useEffect(() => saveActiveGame(activeGame), [activeGame]);
+  const holdemTable = useHoldemTable(profiles, profileDispatch, activeGame === 'holdem');
+  const holdemDispatch = holdemTable.dispatch;
   // The Players dialog and Options drawer open from the header and end-of-hand controls
   const [isPlayersOpen, setPlayersOpen] = React.useState(false);
   const [hasOpenedPlayers, setHasOpenedPlayers] = React.useState(false);
@@ -121,6 +129,7 @@ const ActiveGame: React.FC = () => {
       toggleSetting({ key: 'reset' });
       gameDispatch({ type: GameAction.ResetGame, clearActivityLog: true });
       gameDispatch({ type: GameAction.NewGame, players: seatsFor(defaults), botAccounts: botAccountsFor(defaults) });
+      holdemDispatch({ type: 'reset' });
       signOutNetlify();
     },
     onPasswordRecovery: () => {
@@ -130,7 +139,8 @@ const ActiveGame: React.FC = () => {
   });
   useProfileSync(profiles, profileDispatch);
   useSettingSync(settings, toggleSetting);
-  useGameSync(gameState, gameDispatch);
+  // the blackjack table is synced only while it is the game in play
+  useGameSync(gameState, gameDispatch, activeGame === 'blackjack' ? {} : { enabled: false });
   // and pick up what every other table has played with the characters
   useCommunitySync();
 
@@ -177,6 +187,38 @@ const ActiveGame: React.FC = () => {
     lastSeatStats.current = currentStats;
   }, [gameState]);
 
+  // At the blackjack table the human's bank is their wallet: every change to it is carried
+  // to their profile, so the money follows them to another game and a hand that is
+  // abandoned is not refunded.
+  const humanSeat = React.useMemo(() => allPlayers(gameState.playerStore).find(isHuman), [gameState.playerStore]);
+  const humanSeatKey = humanSeat?.key;
+  const humanSeatBank = humanSeat?.bank;
+  const humanWallet = profiles.profiles.find((profile) => profile.id === humanSeatKey)?.bank;
+  const isBlackjackSeated = activeGame === 'blackjack' && gameState.gameStatus !== GameStatus.Init;
+  React.useEffect(() => {
+    if (!isBlackjackSeated || humanSeatKey === undefined || humanSeatBank === undefined) return;
+    if (humanWallet !== humanSeatBank) profileDispatch({ type: 'syncStats', banks: { [humanSeatKey]: humanSeatBank } });
+  }, [isBlackjackSeated, humanSeatKey, humanSeatBank, humanWallet]);
+
+  // The game can change between hands, not during one. Changing games clears the blackjack
+  // table: everyone's money is already in their wallets, and the next game there starts from them.
+  const isBlackjackBusy = gameState.gameStatus !== GameStatus.Init && !isBetweenHands(gameState);
+  const isHoldemBusy = holdemTable.state.phase === 'playing' || (holdemTable.state.phase === 'complete' && !holdemTable.state.isWalletSettled);
+  const canSwitchGame = activeGame === 'blackjack' ? !isBlackjackBusy : !isHoldemBusy;
+  const isBlackjackSeatedAtAll = gameState.gameStatus !== GameStatus.Init;
+  const casino = React.useMemo<CasinoContextValue>(() => ({
+    game: activeGame,
+    canSwitchGame,
+    selectGame: (game) => {
+      if (game === activeGame || !canSwitchGame) return;
+      // whichever way the player goes, a blackjack table that is set up is cleared, so its seats
+      // cannot hold money the wallets have since won or lost elsewhere
+      if (isBlackjackSeatedAtAll) gameDispatch({ type: GameAction.ResetGame });
+      setActiveGame(game);
+    },
+    resetHoldem: () => holdemDispatch({ type: 'reset' }),
+  }), [activeGame, canSwitchGame, isBlackjackSeatedAtAll, gameDispatch, holdemDispatch]);
+
   // A roster change between hands seats the new players at once. During a hand it is
   // ignored here, and the Next hand button applies it when the hand is over.
   const rosterKey = rosterSignature(seatsFor(profiles));
@@ -191,6 +233,8 @@ const ActiveGame: React.FC = () => {
   }, [rosterKey, betweenHands, profiles, gameDispatch]);
 
   return (
+    <CasinoContext.Provider value={casino}>
+    <HoldemContext.Provider value={holdemTable}>
     <ProfileContext.Provider value={profiles}>
       <ProfileDispatchContext.Provider value={profileDispatch}>
         <GameContext.Provider value={gameState}>
@@ -204,7 +248,11 @@ const ActiveGame: React.FC = () => {
                 </LazyBoundary>
               )}
               <div className="app-content">
-                <Table />
+                {activeGame === 'holdem' ? (
+                  <LazyBoundary label="Texas Hold'em">
+                    <HoldemTable />
+                  </LazyBoundary>
+                ) : <Table />}
               </div>
               {hasOpenedPlayers && (
                 <LazyBoundary label="Players" open={isPlayersOpen} onDismiss={() => setPlayersOpen(false)}>
@@ -222,6 +270,8 @@ const ActiveGame: React.FC = () => {
         </GameContext.Provider>
       </ProfileDispatchContext.Provider>
     </ProfileContext.Provider>
+    </HoldemContext.Provider>
+    </CasinoContext.Provider>
   );
 };
 

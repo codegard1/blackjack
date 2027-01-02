@@ -1,4 +1,4 @@
-import { BOTS, CharacterStats, getCharacter } from '../characters';
+import { BOTS, Character, CharacterStats, getCharacter } from '../characters';
 import { STARTING_BANK } from '../definitions';
 import { BotAccountState, CharacterWorkState, MAX_BALANCE_HISTORY, WorkTaskId } from '../types';
 
@@ -147,6 +147,86 @@ export function defaultBotAccount(bank = STARTING_BANK): BotAccountState {
 
 export function defaultBotAccounts(): Record<string, BotAccountState> {
   return Object.fromEntries(BOTS.map((bot) => [bot.id, defaultBotAccount()]));
+}
+
+/** Something that happened to a character away from the table, for a game's activity log */
+export type WorkNote = {
+  /** what happened, to follow the character's name, e.g. "started herding goats on gont" */
+  text: string;
+  /** money the character earned */
+  amount?: number;
+};
+
+export type WorkStep = { account: BotAccountState; notes: WorkNote[] };
+
+/** The account with its work cleared, so the character is back at the table */
+function withoutWork(account: BotAccountState): BotAccountState {
+  return {
+    bank: account.bank,
+    balanceHistory: account.balanceHistory,
+    ...(account.allowReturn !== undefined ? { allowReturn: account.allowReturn } : {}),
+  };
+}
+
+/**
+ * One day passes for a character who is away working; one hand played at any table is
+ * one day. On the last day of a task they are paid, and then either come back to the
+ * table, wait to be let back, or start another task.
+ * @param character - The character, for the stats that set their return threshold and choice of task
+ * @param account - The character's account
+ * @param minimumBet - The table minimum their return threshold is counted in
+ * @returns The account after the day, which is `account` itself when nothing changed, and what to log
+ */
+export function advanceAccountWork(character: Pick<Character, 'stats'>, account: BotAccountState, minimumBet = 25): WorkStep {
+  const work = account.work;
+  if (!work) return { account, notes: [] };
+
+  if (work.status === 'ready') {
+    if (!account.allowReturn) return { account, notes: [] };
+    return { account: withoutWork(account), notes: [{ text: `returned to the table with $${account.bank}` }] };
+  }
+
+  const task = getWorkTask(work.taskId);
+  const daysWorked = work.daysWorked + 1;
+  if (daysWorked < task.days) {
+    return { account: { ...account, work: { status: 'working', taskId: task.id, daysWorked } }, notes: [] };
+  }
+
+  // Payday: the task is finished
+  const bank = account.bank + task.pay;
+  const paid: BotAccountState = { ...account, bank, balanceHistory: appendBalance(account.balanceHistory, bank) };
+  const notes: WorkNote[] = [{ text: `finished ${task.label.toLowerCase()} and earned $${task.pay}`, amount: task.pay }];
+  const threshold = returnThreshold(character.stats, minimumBet);
+  if (bank >= threshold) {
+    if (account.allowReturn) {
+      return { account: withoutWork(paid), notes: [...notes, { text: `returned to the table with $${bank}` }] };
+    }
+    return {
+      account: { ...paid, work: { status: 'ready', taskId: task.id, daysWorked: task.days } },
+      notes: [...notes, { text: `has $${bank} and wants back in` }],
+    };
+  }
+  const nextTaskId = account.taskOverride ?? chooseTask(character.stats, bank, threshold);
+  return {
+    account: { ...paid, work: { status: 'working', taskId: nextTaskId, daysWorked: 0 } },
+    notes: [...notes, { text: `started ${getWorkTask(nextTaskId).label.toLowerCase()}` }],
+  };
+}
+
+/**
+ * A character who cannot cover the table minimum leaves to work.
+ * @param character - The character, for the stats that set their choice of task
+ * @param account - The character's account
+ * @param minimumBet - The table minimum their return threshold is counted in
+ * @returns The account with a task started, and what to log
+ */
+export function startAccountWork(character: Pick<Character, 'stats'>, account: BotAccountState, minimumBet = 25): WorkStep {
+  const threshold = returnThreshold(character.stats, minimumBet);
+  const taskId = account.taskOverride ?? chooseTask(character.stats, account.bank, threshold);
+  return {
+    account: { ...account, work: { status: 'working', taskId, daysWorked: 0 } },
+    notes: [{ text: `left to work: ${getWorkTask(taskId).label.toLowerCase()}` }],
+  };
 }
 
 /** Human-readable summary of a character's current table or work status */

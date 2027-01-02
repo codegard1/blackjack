@@ -11,7 +11,11 @@ export type PlayerProfile = {
   name: string;
   createdAt: number;
   stats: PlayerStats;
-  /** computer characters keep their bank, balance history and away-working state across games */
+  /**
+   * The profile's wallet: the money it brings to any table and takes away again. One wallet
+   * serves every game. A human profile that has not played yet has none and starts with the
+   * starting bank. Computer characters also keep a balance history and away-working state.
+   */
   bank?: number;
   balanceHistory?: number[];
   work?: CharacterWorkState;

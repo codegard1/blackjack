@@ -253,7 +253,7 @@ export const ControlPanel: React.FC<IControlPanelProps> = React.memo((props) => 
       <div className={`player-endactions ${styles.endActions}`}>
         {isGameOver ? (
           <>
-            <Tooltip content="Start a new game with a fresh $1,000 bank (Enter or N)" relationship="description">
+            <Tooltip content={(player?.bank ?? 0) < minimumBet ? "Start a new game with a fresh $1,000 stake from the house (Enter or N)" : "Start a new game (Enter or N)"} relationship="description">
               <Button ref={nextHandButton} appearance="primary" size="large" disabledFocusable={isWaiting} onClick={newGame}>
                 New game
               </Button>

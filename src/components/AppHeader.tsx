@@ -12,6 +12,14 @@ import {
   DialogTrigger,
   Divider,
   Link,
+  Menu,
+  MenuButton,
+  MenuGroup,
+  MenuGroupHeader,
+  MenuItemRadio,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
   Text,
   Tooltip,
   makeStyles,
@@ -20,11 +28,13 @@ import {
 import { BookOpen24Regular, Info24Regular, People24Regular, Settings24Regular } from '@fluentui/react-icons';
 
 // Local Resources
-import { usePlayersDialog } from '../context';
+import { useCasino, usePlayersDialog } from '../context';
+import { CASINO_GAMES, gameName, isCasinoGame } from '../functions/casino';
 import { AppLogo } from './AppLogo';
 import { LazyBoundary, createLazy } from './LazyBoundary';
 
 const RulesDialog = createLazy(() => import('./RulesDialog').then((m) => ({ default: m.RulesDialog })));
+const HoldemRulesDialog = createLazy(() => import('../games/holdem/HoldemRulesDialog').then((m) => ({ default: m.HoldemRulesDialog })));
 import { PAGE_GUTTER } from '../theme/layout';
 import { description, repository, version } from '../../package.json';
 
@@ -56,6 +66,19 @@ const useStyles = makeStyles({
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
+    // on a phone the name gives its room to the game menu; it stays for screen readers
+    '@media (max-width: 559.98px)': {
+      position: 'absolute',
+      width: '1px',
+      height: '1px',
+      margin: '-1px',
+      clip: 'rect(0, 0, 0, 0)',
+    },
+  },
+  gameButton: {
+    flexShrink: 0,
+    minWidth: 0,
+    whiteSpace: 'nowrap',
   },
   actions: {
     display: 'flex',
@@ -102,6 +125,8 @@ export const AppHeader: React.FC<IAppHeaderProps> = React.memo(({ onToggleOption
   const styles = useStyles();
 
   const openPlayers = usePlayersDialog();
+  const { game, canSwitchGame, selectGame } = useCasino();
+  const rulesLabel = game === 'holdem' ? "Hold'em rules" : 'Blackjack rules';
   const [isRulesOpen, setRulesOpen] = React.useState(false);
   const [hasOpenedRules, setHasOpenedRules] = React.useState(false);
   const openRules = () => {
@@ -114,15 +139,42 @@ export const AppHeader: React.FC<IAppHeaderProps> = React.memo(({ onToggleOption
       <div className={styles.brand}>
         <AppLogo size={32} />
         <Text as="h1" size={500} weight="semibold" className={styles.title}>{APP_NAME}</Text>
+        <Menu
+          checkedValues={{ game: [game] }}
+          onCheckedValueChange={(_, data) => {
+            const chosen = data.checkedItems[0];
+            if (isCasinoGame(chosen)) selectGame(chosen);
+          }}
+        >
+          <MenuTrigger disableButtonEnhancement>
+            <MenuButton appearance="subtle" className={styles.gameButton} aria-label={`Game: ${gameName(game)}`}>
+              {game === 'holdem' ? "Hold'em" : gameName(game)}
+            </MenuButton>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuGroup>
+                <MenuGroupHeader>{canSwitchGame ? 'Choose a game' : 'Finish the hand to change games'}</MenuGroupHeader>
+                {CASINO_GAMES.map((item) => (
+                  <MenuItemRadio key={item.id} name="game" value={item.id} disabled={!canSwitchGame && item.id !== game}>
+                    {item.name}
+                  </MenuItemRadio>
+                ))}
+              </MenuGroup>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
       </div>
 
       <div className={styles.actions}>
-        <Tooltip content="Blackjack rules" relationship="label">
-          <Button appearance="subtle" aria-label="Blackjack rules" aria-haspopup="dialog" icon={<BookOpen24Regular />} onClick={openRules} />
+        <Tooltip content={rulesLabel} relationship="label">
+          <Button appearance="subtle" aria-label={rulesLabel} aria-haspopup="dialog" icon={<BookOpen24Regular />} onClick={openRules} />
         </Tooltip>
         {hasOpenedRules && (
-          <LazyBoundary label="Blackjack rules" open={isRulesOpen} onDismiss={() => setRulesOpen(false)}>
-            <RulesDialog open={isRulesOpen} onOpenChange={setRulesOpen} />
+          <LazyBoundary label={rulesLabel} open={isRulesOpen} onDismiss={() => setRulesOpen(false)}>
+            {game === 'holdem'
+              ? <HoldemRulesDialog open={isRulesOpen} onOpenChange={setRulesOpen} />
+              : <RulesDialog open={isRulesOpen} onOpenChange={setRulesOpen} />}
           </LazyBoundary>
         )}
         <Tooltip content="Players" relationship="label">

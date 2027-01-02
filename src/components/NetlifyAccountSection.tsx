@@ -11,7 +11,7 @@ import {
   signup,
   updateUser,
 } from '@netlify/identity';
-import { useGameDispatch, useProfileDispatch, useSettingContext } from '../context';
+import { useCasino, useGameDispatch, useProfileDispatch, useSettingContext } from '../context';
 import { GameAction } from '../enums';
 import { botAccountsFor, defaultProfileState, seatsFor } from '../functions/profiles';
 import { NetlifyUser, claimNetlifyOwner, loadSyncState, signOutNetlify, subscribeSyncState } from '../functions/remote';
@@ -107,6 +107,7 @@ export const NetlifyAccountSection: React.FC<NetlifyAccountSectionProps> = ({
   const profileDispatch = useProfileDispatch();
   const gameDispatch = useGameDispatch();
   const { toggleSetting } = useSettingContext();
+  const { resetHoldem } = useCasino();
 
   const [user, setUser] = React.useState<NetlifyUser | undefined>(() => loadSyncState().user);
   const [loadedSettings, setLoadedSettings] = React.useState<Settings | null | undefined>(undefined);
@@ -240,6 +241,7 @@ export const NetlifyAccountSection: React.FC<NetlifyAccountSectionProps> = ({
     toggleSetting({ key: 'reset' });
     gameDispatch({ type: GameAction.ResetGame, clearActivityLog: true });
     gameDispatch({ type: GameAction.NewGame, players: seatsFor(defaults), botAccounts: botAccountsFor(defaults) });
+    resetHoldem();
     signOutNetlify();
   };
 

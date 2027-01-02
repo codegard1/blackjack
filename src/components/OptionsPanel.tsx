@@ -32,7 +32,7 @@ import {
 import { logout } from '@netlify/identity';
 // Context
 import { CardBackPreview } from "./CardBackPreview";
-import { useGameDispatch, useProfileDispatch, useSettingContext } from "../context";
+import { useCasino, useGameDispatch, useProfileDispatch, useSettingContext } from "../context";
 import { GameAction } from "../enums";
 import { loadSyncState, signOutNetlify } from "../functions/remote";
 import { brandPresets, cardBackColorList, cardBackPatternList, cardStyleList, cardStylePresets, themeModeList } from "../theme";
@@ -68,6 +68,7 @@ const OptionsPanelContent: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const { settings, toggleSetting } = useSettingContext();
   const gameDispatch = useGameDispatch();
   const profileDispatch = useProfileDispatch();
+  const casino = useCasino();
   const [isConfirmClearOpen, setConfirmClearOpen] = React.useState(false);
 
   const closeOptionsPanel = () => {
@@ -79,7 +80,9 @@ const OptionsPanelContent: React.FC<{ onClose: () => void }> = ({ onClose }) => 
    * Reset the game from the Options Panel
    */
   const resetGame = () => {
-    gameDispatch({ type: GameAction.ResetGame });
+    // the table that is open is the one that is reset
+    if (casino.game === 'holdem') casino.resetHoldem();
+    else gameDispatch({ type: GameAction.ResetGame });
     closeOptionsPanel();
   }
 
@@ -89,6 +92,7 @@ const OptionsPanelContent: React.FC<{ onClose: () => void }> = ({ onClose }) => 
     }
     setConfirmClearOpen(false);
     gameDispatch({ type: GameAction.ResetGame, clearActivityLog: true });
+    casino.resetHoldem();
     profileDispatch({ type: 'reset' });
     toggleSetting({ key: 'reset' });
     // Clear local stores and drop the active owner id so cloud data is never overwritten

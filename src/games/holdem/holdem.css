@@ -1,0 +1,273 @@
+/*
+ * The Texas Hold'em table. It shares the board, the dock and the drawer with the blackjack
+ * table (Table.css); what is here is the field above the dock. Sizes follow the board's
+ * width through its container (table-board), not the window's.
+ */
+.holdem-field {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  min-width: 0;
+}
+
+.holdem-stakes {
+  margin: 0;
+  text-align: center;
+}
+
+/* the opponents: a row on a wide board, two to a row on a narrow one */
+.holdem-opponents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 920px;
+}
+
+.holdem-seat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  transition: box-shadow 200ms ease, opacity 200ms ease;
+}
+
+/* a seat that has folded, is away or is out of chips steps back */
+.holdem-seat.is-out {
+  opacity: 0.6;
+}
+
+.holdem-seat-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.holdem-seat-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.holdem-seat-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.holdem-seat-stack {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* the seat's marks, its move, what it has in, and its result; a fixed height so the seats do not jump */
+.holdem-seat-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 4px 8px;
+  min-width: 0;
+  min-height: 20px;
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+}
+
+.holdem-seat-bet {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The human's seat: the cards stand beside the name, so the seat stays short enough for the
+   whole table to fit above the dock. */
+.holdem-hero {
+  --holdem-hero-card: clamp(88px, 26cqw, 120px);
+  width: 100%;
+  max-width: 440px;
+}
+
+.holdem-seat.is-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas:
+    "identity cards"
+    "status cards"
+    "hand cards";
+  gap: 6px 12px;
+  min-height: calc(var(--holdem-hero-card) + 24px);
+  padding: 12px 16px;
+}
+
+.holdem-seat.is-hero .holdem-seat-identity { grid-area: identity; }
+.holdem-seat.is-hero .holdem-cards { grid-area: cards; }
+.holdem-seat.is-hero .holdem-seat-status { grid-area: status; }
+.holdem-seat.is-hero .holdem-seat-hand { grid-area: hand; }
+
+/* Cards are sized by their height; the faces scale from --playing-card-height */
+.holdem-cards {
+  display: flex;
+  gap: 6px;
+  min-height: var(--playing-card-height);
+}
+
+.holdem-cards .playing-card,
+.holdem-cards .holdem-slot {
+  height: var(--playing-card-height);
+  width: calc(var(--playing-card-height) * 0.65);
+  flex: none;
+  box-sizing: border-box;
+}
+
+.holdem-cards.is-small { --playing-card-height: 60px; }
+.holdem-cards.is-large { --playing-card-height: var(--holdem-hero-card, 110px); }
+.holdem-cards.is-board { --playing-card-height: clamp(64px, 22cqw, 124px); }
+
+/* on a small card the bold style's pip is the whole face; the corners would collide with it */
+.holdem-cards.is-small .playing-card.is-style-bold .playing-card-corner {
+  display: none;
+}
+
+.holdem-card {
+  display: flex;
+  transition: transform 200ms ease;
+}
+
+/* the five cards that make the winning hand */
+.holdem-card.is-winning {
+  transform: translateY(-4px);
+}
+
+.holdem-card.is-winning .playing-card-face {
+  box-shadow: 0 0 0 2px var(--colorPaletteGreenBorder2), var(--shadow8);
+}
+
+.holdem-community {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+/* who won, or what the table is waiting for; keeps its height so the board does not jump */
+.holdem-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  text-align: center;
+}
+
+.holdem-result p {
+  margin: 0;
+}
+
+.holdem-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.holdem-actions .fui-Button {
+  white-space: nowrap;
+}
+
+.holdem-history-lines {
+  margin: 4px 0 0;
+  padding-inline-start: 1.5em;
+  font-size: var(--fontSizeBase300);
+  line-height: var(--lineHeightBase300);
+}
+
+/* A narrow board: the moves take a row of their own above the pot, each button an equal
+   share of the width, so none is squeezed off the dock; the opponents sit two to a row. */
+@container table-board (max-width: 639.98px) {
+  .holdem-field {
+    gap: 12px;
+    padding: 12px 8px;
+  }
+
+  .holdem-opponents {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  /* an opponent's seat: the name and the stack on one line, then the seat's state beside its cards */
+  .holdem-seat:not(.is-hero) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "identity identity"
+      "status cards"
+      "hand hand";
+    gap: 4px 6px;
+    padding: 6px;
+  }
+
+  .holdem-seat:not(.is-hero) .holdem-seat-identity { grid-area: identity; gap: 6px; }
+  .holdem-seat:not(.is-hero) .holdem-cards { grid-area: cards; gap: 4px; }
+  .holdem-seat:not(.is-hero) .holdem-seat-status { grid-area: status; }
+  .holdem-seat:not(.is-hero) .holdem-seat-hand { grid-area: hand; }
+
+  .holdem-seat:not(.is-hero) .holdem-seat-text {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .holdem-seat:not(.is-hero) .holdem-seat-name {
+    font-size: var(--fontSizeBase300);
+  }
+
+  .holdem-cards.is-small { --playing-card-height: 48px; }
+
+  .holdem-seat.is-hero {
+    padding: 8px 12px;
+  }
+
+  .holdem-dock {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .holdem-dock .table-dock-actions {
+    flex: 1 1 100%;
+    order: -1;
+  }
+
+  .holdem-actions {
+    width: 100%;
+  }
+
+  .holdem-actions .fui-Button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holdem-seat,
+  .holdem-card {
+    transition: none;
+  }
+
+  .holdem-card.is-winning {
+    transform: none;
+  }
+}

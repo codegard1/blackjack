@@ -8,5 +8,9 @@ export enum StoreName {
   SYNCSTORE = 'SYNCSTORE',
   /** the characters' stats summed across every table, as the server last sent them */
   COMMUNITYSTORE = 'COMMUNITYSTORE',
+  /** the Texas Hold'em table in progress */
+  HOLDEMSTORE = 'HOLDEMSTORE',
+  /** which game this browser last had open */
+  CASINOSTORE = 'CASINOSTORE',
 }
 
